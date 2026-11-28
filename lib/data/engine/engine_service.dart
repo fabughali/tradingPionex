@@ -37,9 +37,9 @@ import '../pionex/price_momentum.dart';
 import '../risk/risk_gate.dart';
 import 'sll_rules.dart';
 import '../technique/grid_count.dart';
+import '../technique/hybrid_vote.dart';
 import '../technique/liquidation.dart';
 import '../technique/shrink_retry.dart';
-import '../technique/candle_closed.dart';
 import '../technique/trending.dart';
 import '../technique/worm10_decision.dart';
 import '../technique/worm10_pionex.dart';
@@ -5960,14 +5960,14 @@ class EngineService {
     bool immediate = false,
     bool skipCooldown = false,
   }) async {
-    final period = category.candlePeriod;
     final resolution = category.signalResolution;
-    final pending = _worm10Pending[entryKey];
-    if (!immediate &&
-        pending != null &&
-        !worm10WaitIsOver(pending.time, period, DateTime.now())) {
-      return null;
+    // The 1H/1D/1W vote (2026-11-28) replaces the old pending/extra-candle
+    // gate: the closed-candle cut below already enforces the 1H wait, so
+    // nothing waits twice. A stale pending entry is dropped.
+    if (_worm10Pending.remove(entryKey) != null) {
+      _persistWorm10Pending(entryKey, null);
     }
+    _voteForced.remove(entryKey);
     final lastChecked = _worm10LastCheckedAt[entryKey];
     if (!immediate &&
         !skipCooldown &&
@@ -5998,38 +5998,208 @@ class EngineService {
 
     if (!await _worm10TripleConfirmed(symbol, resolution, latest)) return null;
 
-    var actNow = false;
-    if (immediate) {
-      actNow = isCandleClosed(latest.time, period, DateTime.now());
-      if (!actNow) {
-        logger.log(
-          'WORM10 $entryKey: ${latest.kind.name}@${latest.time} is on the '
-          'still-forming candle - not acting immediately, it takes the normal '
-          'wait instead.',
+    return _hybridVoteAction(entryKey, symbol, category, check!, immediate: immediate);
+  }
+
+  /// The event the vote hands to [_manageGridPair] for [entryKey], marked as
+  /// a vote action so the old 1H-only guards there (same opening event, newer
+  /// than the entry, bare zigzag never opens) don't block it. Cleared at the
+  /// next check of the pair.
+  final Map<String, Worm10Event> _voteForced = {};
+
+  /// 1H/1D/1W HYBRID VOTE (2026-11-28, ported from tradingMT5 v1.6.83, per
+  /// the user: "apply 20% decision on 1h reading and 30% on 1D reading and
+  /// 50% on 1w reading ... app will take final decision from 1H ... if the
+  /// value is less than 50% then app should not start/stop this trade"). See
+  /// `technique/hybrid_vote.dart`. Every check acts on the CURRENT state -
+  /// never by waiting for a new signal:
+  ///
+  /// - nothing running + vote -> open the vote side (any 1H anchor kind);
+  /// - running on the wrong side + vote -> close and open the vote side;
+  /// - running on the right side -> keep it; recycle only on a genuinely NEW
+  ///   same-side 1H OPEN1 swing ([isNewOpen1Swing]).
+  ///
+  /// 1H counts a signal once it has survived one extra candle (on an
+  /// immediate check - Power-on reverse check, Ignite - once its own candle
+  /// has closed); 1D/1W count only closed candles. Bars are cut at that limit
+  /// BEFORE deriving events ([truncateWorm10Check]). Below 50% or a missing
+  /// reading: returns null - nothing opens, a running bot is left alone.
+  Future<Worm10Event?> _hybridVoteAction(
+    String entryKey,
+    String symbol,
+    AutoCategory category,
+    Worm10Check check, {
+    required bool immediate,
+  }) async {
+    final period = category.candlePeriod;
+    final h1Wait = immediate ? period : period * 2;
+    final h1Until = lastClosedBarTime(h1Wait, DateTime.now());
+    var h1Check = check;
+    var h1 = worm10StateOfCheck(h1Check, h1Until);
+    // No LL/HH loaded on 1H: pull more history, at most once an hour per pair.
+    final extendTried = _h1ExtendTriedAt[entryKey];
+    if (h1 == null &&
+        (extendTried == null ||
+            DateTime.now().difference(extendTried) >= _htfCacheTtl)) {
+      _h1ExtendTriedAt[entryKey] = DateTime.now();
+      if (await requestMoreChartHistory(_cdp!)) {
+        h1Check = await readWorm10Signals(
+          _cdp!,
+          chartSymbolFor(symbol),
+          customScripts[0].scriptIdPart,
+          customScripts[1].scriptIdPart,
+          onDebugError: (msg) =>
+              logger.log('WORM10 DEBUG (1H extended) $symbol: $msg'),
         );
+        h1 = worm10StateOfCheck(h1Check, h1Until);
       }
     }
-    if (!actNow && pending != latest) {
-      _worm10Pending[entryKey] = latest;
-      _persistWorm10Pending(entryKey, latest);
-      logger.log(
-        'WORM10 PENDING $entryKey: ${latest.kind.name}@${latest.time} triple-confirmed - '
-        'waiting for its own candle plus one more full candle to close.',
-      );
+    if (h1 == null) {
+      _noteVote(entryKey, symbol, const HybridVote(h1: null, d1: null, w1: null), immediate);
       return null;
     }
-    // An immediate check bypassed the mid-wait skip above, so a candidate
-    // already pending must not be acted on early here.
-    if (immediate &&
-        !actNow &&
-        !worm10WaitIsOver(latest.time, period, DateTime.now())) {
-      return null;
-    }
-    logger.log(
-      'WORM10 CONFIRMED $entryKey: ${latest.kind.name}@${latest.time} - '
-      '${actNow ? 'closed candle, acting immediately' : 'now actionable'}.',
+    final d1 = await _higherTimeframeState(symbol, 'D', const Duration(days: 1));
+    if (d1.failed) return null; // chart read failed - nothing decided this cycle
+    final w1 = d1.state == null
+        ? null
+        : await _higherTimeframeState(symbol, 'W', const Duration(days: 7));
+    if (w1 != null && w1.failed) return null;
+    final vote = HybridVote(
+      h1: h1.direction,
+      d1: d1.state?.direction,
+      w1: w1?.state?.direction,
     );
-    return latest;
+    _noteVote(entryKey, symbol, vote, immediate);
+    final act = vote.actDirection;
+    if (act == null) return null; // below 50% or a missing reading
+
+    final base = _baseOf(symbol);
+    final existing = _appGridForKey(_gridKey(base), category);
+    final entry = _openEntryByPair[entryKey];
+    final running = existing?.trend ?? entry?.direction;
+    final anchor = h1.anchor;
+    final latest1h = h1.latest;
+
+    Worm10Event forced(Worm10Event e, String why) {
+      _voteForced[entryKey] = e;
+      logger.log(
+        'HYBRID VOTE $entryKey: $why on ${e.kind.name}@${e.time} (${vote.describe()}).',
+      );
+      return e;
+    }
+
+    if (existing == null) return forced(anchor, 'nothing running - open ${_dirName(act)}');
+    if (running != null && tradeDirectionOf(running) != act) {
+      return forced(
+        anchor,
+        'running ${running.wireValue} but the vote says ${_dirName(act)} - close and open ${_dirName(act)}',
+      );
+    }
+    // Same side as the vote. Only a genuinely NEW same-side 1H OPEN1 swing
+    // recycles - never the swing that opened the bot, even as it keeps moving
+    // its collapsed OPEN1 forward one bar each candle.
+    final latestIsOpen1 = latest1h.kind == Worm10EventKind.buyOpen1 ||
+        latest1h.kind == Worm10EventKind.sellOpen1;
+    final sameSide = worm10DecisionFor(act, latest1h.kind).resultDirection == act;
+    final openedAt = entry?.openEventTime ?? entry?.entryTime;
+    if (latestIsOpen1 &&
+        sameSide &&
+        openedAt != null &&
+        isNewOpen1Swing(h1Check, h1Until, openedAt, latest1h)) {
+      return forced(latest1h, 'new same-side swing - recycle ${_dirName(act)}');
+    }
+    // Otherwise keep it; a newer same-side zigzag is only an Update, which
+    // [_manageGridPair] records without trading.
+    return latestIsOpen1 ? null : latest1h;
+  }
+
+  static String _dirName(TradeDirection d) =>
+      d == TradeDirection.long ? 'LONG' : 'SHORT';
+
+  /// Last vote text logged per pair, and the waiting-card reason (engine-only
+  /// writer: `logs/vote-reasons.json`) when a waiting pair is held by the vote.
+  final Map<String, String> _lastVoteText = {};
+
+  /// The latest vote per pair - the no-position backstop only closes a bot
+  /// the vote would reopen (2026-11-28).
+  final Map<String, HybridVote> _lastVote = {};
+
+  void _noteVote(String entryKey, String symbol, HybridVote vote, bool immediate) {
+    final text = vote.describe();
+    if (immediate || _lastVoteText[entryKey] != text) {
+      logger.log('HYBRID VOTE $symbol: $text');
+    }
+    _lastVoteText[entryKey] = text;
+    _lastVote[entryKey] = vote;
+    final base = _baseOf(symbol);
+    final running = _appGridForKey(_gridKey(base), AutoCategory.oneHour) != null;
+    final held = !running && vote.actDirection == null;
+    try {
+      final data = storage.readJsonObject(storage.voteReasonsFile) ?? {};
+      final had = data[base];
+      if (held) {
+        data[base] = text;
+      } else {
+        data.remove(base);
+      }
+      if (had != data[base]) storage.writeJson(storage.voteReasonsFile, data);
+    } catch (_) {}
+  }
+
+  /// 1D / 1W readings per pair, kept for [_htfCacheTtl] so a sweep isn't 3x
+  /// slower. A failed chart read is never cached.
+  final Map<String, ({DateTime at, TimeframeState? state})> _htfCache = {};
+  final Map<String, DateTime> _h1ExtendTriedAt = {};
+  static const _htfCacheTtl = Duration(hours: 1);
+
+  /// Reads the unchanged Hybrid technique on [resolution] ('D' or 'W') through
+  /// the same verified chart read as 1H ([_readWorm10Chart]: symbol, series
+  /// loaded, bar spacing = the resolution, then the settle rule), and replays
+  /// it into a direction counting only closed candles of [period].
+  /// `failed` = no reliable read (nothing decided); `state` null = no LL/HH
+  /// there even after asking for more history (the pair is blocked).
+  Future<({bool failed, TimeframeState? state})> _higherTimeframeState(
+    String symbol,
+    String resolution,
+    Duration period,
+  ) async {
+    final key = '${symbol.toUpperCase()}|$resolution';
+    final cached = _htfCache[key];
+    if (cached != null && DateTime.now().difference(cached.at) < _htfCacheTtl) {
+      return (failed: false, state: cached.state);
+    }
+    final label = resolution == 'W' ? '1W' : '1D';
+    final check = await _readWorm10Chart(symbol, resolution);
+    if (check == null) {
+      logger.log(
+        'HYBRID VOTE $symbol: $label chart read failed - no vote this cycle.',
+        level: 'ERROR',
+      );
+      return (failed: true, state: null);
+    }
+    final until = lastClosedBarTime(period, DateTime.now());
+    var state = worm10StateOfCheck(check, until);
+    if (state == null && await requestMoreChartHistory(_cdp!)) {
+      state = worm10StateOfCheck(
+        await readWorm10Signals(
+          _cdp!,
+          chartSymbolFor(symbol),
+          customScripts[0].scriptIdPart,
+          customScripts[1].scriptIdPart,
+          onDebugError: (msg) =>
+              logger.log('WORM10 DEBUG ($label extended) $symbol: $msg'),
+        ),
+        until,
+      );
+    }
+    _htfCache[key] = (at: DateTime.now(), state: state);
+    logger.log(
+      state == null
+          ? 'HYBRID VOTE $symbol: $label - no LL/HH on closed candles (pair blocked).'
+          : 'HYBRID VOTE $symbol: $label ${_dirName(state.direction)} '
+              '(from ${state.anchor.kind.name}@${state.anchor.time}).',
+    );
+    return (failed: false, state: state);
   }
 
   /// Clears [_worm10AuditedBots] so every running bot gets re-audited, with the
@@ -6249,65 +6419,15 @@ class EngineService {
       return false;
     }
 
-    if (!worm10WaitIsOver(
-      trueStart.time,
-      category.candlePeriod,
-      DateTime.now(),
-    )) {
-      logger.log(
-        'WORM10 AUDIT $entryKey ($id): replay landed on $verdict, which has not '
-        'waited out its candle yet - deferring until the audit re-arms.',
-      );
-      return false;
-    }
-    // Hybrid rule, same as the live check's `confirmedEvent.time >
-    // entry.entryTime`: only a signal printed after this trade opened can
-    // close it. Added 2026-11-15, per the user, after a partial chart read at
-    // startup closed a running AVAX short on a buy signal older than the
-    // short itself.
-    if (trueStart.time <= entry.entryTime) {
-      logger.log(
-        'WORM10 AUDIT $entryKey ($id): replay landed on $verdict, which is not '
-        'newer than this trade (entered t=${entry.entryTime}) - not closing.',
-        level: 'WARNING',
-      );
-      return false;
-    }
-    final paused = storage.fileExists(storage.pauseFile);
-    if (paused) {
-      // Auto off means no new closes. Re-audit once it's back on.
-      _worm10AuditedBots.remove(id);
-      logger.log(
-        'WORM10 AUDIT $entryKey ($id): running ${runningDirection.wireValue} but the '
-        'event chain says ${trueDirection.wireValue} ($verdict) - Auto is paused, not closing.',
-      );
-      return false;
-    }
+    // 2026-11-28 (ported from tradingMT5 v1.6.83, per the user): a trade is
+    // started/stopped only when the 1H/1D/1W vote reaches 50% - the vote in
+    // [_hybridVoteAction] decides, this audit no longer closes on the 1H
+    // chain alone.
     logger.log(
       'WORM10 AUDIT $entryKey ($id): running ${runningDirection.wireValue} but the '
-      'event chain says ${trueDirection.wireValue} ($verdict) - closing and reopening.',
-      level: 'WARNING',
+      '1H chain says ${trueDirection.wireValue} ($verdict) - the 1H/1D/1W vote decides.',
     );
-    if (!(await reread('close recheck')).contains(trueStart)) {
-      logger.log(
-        'WORM10 AUDIT $entryKey ($id): $verdict no longer present on re-read - '
-        'skipping the correction.',
-        level: 'WARNING',
-      );
-      return false;
-    }
-    await _manageGridPair(
-      GridPairConfig(
-        symbol: symbol,
-        investment: pairInvestments.investmentOf(symbol),
-      ),
-      trueStart,
-      checkNowTriggered: false,
-      createBlocked: false,
-      category: category,
-      fromAudit: true,
-    );
-    return true;
+    return false;
   }
 
   /// Thin wrapper over [PionexClient.getSettledGridPnl] (2026-09-19) - moved
@@ -7078,6 +7198,18 @@ class EngineService {
     // Opened this way on purpose (no safe starting-position range existed):
     // closing it would only reopen the same range.
     if (_openedWithoutStart.contains(id)) return false;
+    // Only close what the 1H/1D/1W vote would reopen on this side
+    // (2026-11-28): below 50%, or no vote yet, the bot is left alone.
+    final voteCategory = botCategories.categoryOf(id) ?? AutoCategory.oneHour;
+    final voteKey =
+        '${_gridKey(bot.base.toUpperCase().replaceAll(RegExp(r'\.PERP$', caseSensitive: false), ''))}'
+        '|${voteCategory.wireValue}';
+    final voteAct = _lastVote[voteKey]?.actDirection;
+    if (bot.trend == null ||
+        voteAct == null ||
+        voteAct != tradeDirectionOf(bot.trend!)) {
+      return false;
+    }
     final d = (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ?? raw;
     final position = double.tryParse('${d['position']}');
     final top = bot.top, bottom = bot.bottom, rows = bot.row;
@@ -7860,6 +7992,15 @@ class EngineService {
     // entry) is keyed by pair+category, never by pair alone, or one
     // category's close/reopen would clobber another's.
     final entryKey = '$key|${category.wireValue}';
+
+    // A 1H/1D/1W vote action (see [_hybridVoteAction]): the vote already
+    // decided on the current state, so the 1H-only guards (same opening
+    // event, newer than the entry, a bare zigzag never opens) don't apply.
+    if (confirmedEvent != null && _voteForced[entryKey] == confirmedEvent) {
+      _voteForced.remove(entryKey);
+      fromAudit = true;
+      bypassFreshSignalGate = true;
+    }
 
     var investment = pair.investment;
     // Bug fixed 2026-09-10, live (per the user: "why still i can see

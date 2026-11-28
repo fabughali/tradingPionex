@@ -23,6 +23,7 @@ class WaitingBasesView extends StatelessWidget {
     this.onIgnite,
     this.isIgniting,
     this.anyIgniteInFlight = false,
+    this.voteReasonFor,
   });
 
   final List<({String base, AutoCategory category, double investment})>
@@ -54,6 +55,10 @@ class WaitingBasesView extends StatelessWidget {
   /// anyway; greying every other thunder out makes that wait visible
   /// instead of looking like a dead button.
   final bool anyIgniteInFlight;
+
+  /// The 1H/1D/1W vote text when the vote is holding this pair (2026-11-28),
+  /// e.g. "1H LONG / 1D SHORT / 1W SHORT = 20% LONG -> below 50%".
+  final String? Function(String base)? voteReasonFor;
 
   /// "SYMBOL/CATEGORY" the waiting engine is retrying right now, empty
   /// whenever it isn't running (2026-09-11, per the user: "add status below
@@ -105,6 +110,7 @@ class WaitingBasesView extends StatelessWidget {
                             ? null
                             : () => onIgnite!(w.base, w.category),
                         igniting: isIgniting?.call(w.base, w.category) ?? false,
+                        voteReason: voteReasonFor?.call(w.base),
                         thunderDisabled:
                             anyIgniteInFlight &&
                             !(isIgniting?.call(w.base, w.category) ?? false),
@@ -174,6 +180,7 @@ class _WaitingCard extends StatelessWidget {
     this.onIgnite,
     this.igniting = false,
     this.thunderDisabled = false,
+    this.voteReason,
   });
 
   final String symbol;
@@ -183,6 +190,7 @@ class _WaitingCard extends StatelessWidget {
   final VoidCallback? onIgnite;
   final bool igniting;
   final bool thunderDisabled;
+  final String? voteReason;
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +295,9 @@ class _WaitingCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Waiting for the hybrid decision to open it.',
+              voteReason == null
+                  ? 'Waiting for the hybrid decision to open it.'
+                  : 'Held by the vote: $voteReason',
               style: theme.textTheme.bodySmall,
             ),
           ),

@@ -873,6 +873,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               _activeAction == 'ignite-$base-${category.wireValue}',
                           anyIgniteInFlight:
                               _activeAction?.startsWith('ignite-') ?? false,
+                          voteReasonFor: repo.voteReasonFor,
                         ),
                       ],
                     ),

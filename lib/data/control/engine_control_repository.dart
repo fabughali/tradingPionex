@@ -974,6 +974,17 @@ class EngineControlRepository {
 
   /// buOrderIds whose TP/SL the user set by hand (SLL off for them) - see
   /// [CoreStorage.manualTpSlFile].
+  /// The 1H/1D/1W vote text holding a waiting [base], or null (see
+  /// [CoreStorage.voteReasonsFile]).
+  String? voteReasonFor(String base) {
+    try {
+      final v = _storage.readJsonObject(_storage.voteReasonsFile)?[base.toUpperCase()];
+      return v is String && v.isNotEmpty ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Set<String> manualTpSlIds() {
     try {
       return _storage

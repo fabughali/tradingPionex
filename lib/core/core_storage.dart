@@ -121,6 +121,11 @@ class CoreStorage {
   /// buOrderIds opened with their normal range because no safe
   /// starting-position range existed (2026-11-18) - the no-position
   /// backstop leaves these alone. Engine-only writer.
+  /// Waiting pairs held by the 1H/1D/1W vote, base -> vote text (e.g. "1H
+  /// LONG / 1D SHORT / 1W SHORT = 20% LONG -> below 50% - no start/stop"),
+  /// shown on the Waiting card. Engine-only writer (2026-11-28).
+  String get voteReasonsFile => p.join(logsDir, 'vote-reasons.json');
+
   String get openedWithoutStartFile =>
       p.join(logsDir, 'opened-without-start-position.json');
 
