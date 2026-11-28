@@ -49,6 +49,7 @@ import '../tradingview/chart_state.dart';
 import '../tradingview/enforce.dart';
 import '../tradingview/launch.dart';
 import '../tradingview/signals_reader.dart';
+import '../tradingview/popups.dart';
 import '../tradingview/tv_sync.dart';
 import '../tradingview/watchlist_reader.dart';
 
@@ -3466,7 +3467,7 @@ class EngineService {
       return;
     }
     try {
-      await dismissUpgradeDialog(_cdp!);
+      await dismissUpgradeDialog(_cdp!, log: _popupLog);
       final verified = await verifyCustomScripts(_cdp!);
       if (verified.ok) {
         _writeStatus(message: 'Ready', busy: false);
@@ -5385,6 +5386,8 @@ class EngineService {
         log: logger.log,
       );
       logger.log('CDP connected (${config.cdp.host}:${config.cdp.port})');
+      // Popups first, before anything is checked (2026-11-28, per the user).
+      await closeTvPopups(client, log: _popupLogAt('connect'));
       final ready = await waitForChartApiReady(client);
       if (!ready) {
         logger.log(
@@ -5512,7 +5515,7 @@ class EngineService {
   Future<bool> _ensureCustomScripts({bool reportStatus = false}) async {
     if (_cdp == null) return false;
     try {
-      await dismissUpgradeDialog(_cdp!);
+      await dismissUpgradeDialog(_cdp!, log: _popupLog);
     } catch (e) {
       logger.log('dismissUpgradeDialog: $e');
     }
@@ -5647,6 +5650,85 @@ class EngineService {
     return false;
   }
 
+  /// Popup log lines go to the engine log at their own level.
+  void _popupLog(String message, String level) =>
+      logger.log(message, level: level);
+
+  void Function(String, String) _popupLogAt(String where) =>
+      (message, level) => logger.log('$message [$where]', level: level);
+
+  /// Empty indicator data watchdog (2026-11-28, ported from tradingMT5
+  /// v1.6.84, per the user): on 2026-11-28 13:26-15:59Z every tradingMT5 read
+  /// of worm_10_26 came back EMPTY for ~2.5 h while the chart itself loaded
+  /// fine - the "script exceeded your plan's time limit" dialog was up - and
+  /// the chart-load watchdog never fired. Empty or unstable indicator data
+  /// on [_emptyIndicatorThreshold] pairs in a row -> close popups, then
+  /// reload this app's own tab (owner check + tv.lock, shared with the
+  /// stuck-indicator reload and its 10-minute cap); after
+  /// [_emptyIndicatorReloadsBeforeRestart] such reloads still empty -> ask
+  /// tradingMT5 to restart TradingView (the existing request - only
+  /// tradingMT5 restarts it). Any good read resets it.
+  int _emptyIndicatorInARow = 0;
+  int _emptyIndicatorReloads = 0;
+  static const _emptyIndicatorThreshold = 3;
+  static const _emptyIndicatorReloadsBeforeRestart = 2;
+
+  Future<void> _noteIndicatorData(bool ok, String where) async {
+    if (ok) {
+      _emptyIndicatorInARow = 0;
+      _emptyIndicatorReloads = 0;
+      return;
+    }
+    _emptyIndicatorInARow++;
+    final cdp = _cdp;
+    if (cdp != null && !cdp.dead) {
+      await closeTvPopups(cdp, log: _popupLogAt('$where: no indicator data'));
+    }
+    if (_emptyIndicatorInARow < _emptyIndicatorThreshold) return;
+    _emptyIndicatorInARow = 0;
+    if (_emptyIndicatorReloads >= _emptyIndicatorReloadsBeforeRestart) {
+      _emptyIndicatorReloads = 0;
+      _askTradingViewRestart(
+        'indicator data still empty after $_emptyIndicatorReloadsBeforeRestart '
+        'own-tab reloads',
+      );
+      return;
+    }
+    _emptyIndicatorReloads++;
+    logger.log(
+      'TRADINGVIEW WATCHDOG: indicator data empty or unstable on '
+      '$_emptyIndicatorThreshold pairs in a row - the script is not '
+      'calculating. Reloading this app\'s own tab.',
+      level: 'CRITICAL',
+    );
+    await _reloadOwnTabForStuckScripts();
+  }
+
+  /// Never kills TradingView (shared with tradingMT5's tab): asks tradingMT5
+  /// to restart it through tv_sync, at most once every 10 minutes and only
+  /// while it is online - same rule as the chart watchdog.
+  void _askTradingViewRestart(String why) {
+    final peer = tvSync.peer(TvSync.mt5);
+    final lastAsk = _lastRestartRequestAt;
+    final canAsk = peer != null &&
+        !tvSync.hasPendingRequest(to: TvSync.mt5, type: 'restart_tradingview') &&
+        (lastAsk == null ||
+            DateTime.now().difference(lastAsk) > const Duration(minutes: 10));
+    if (canAsk) {
+      _lastRestartRequestAt = DateTime.now();
+      tvSync.sendRequest(
+        to: TvSync.mt5,
+        type: 'restart_tradingview',
+        reason: 'TradingPionex: $why',
+      );
+    }
+    logger.log(
+      'TRADINGVIEW WATCHDOG: $why - '
+      '${canAsk ? 'asked tradingMT5 to restart TradingView.' : peer == null ? 'tradingMT5 is offline - restart TradingView by hand.' : 'a restart request to tradingMT5 is already waiting.'}',
+      level: 'CRITICAL',
+    );
+  }
+
   void _markTvUnhealthy() {
     if (_prevTvHealthy) {
       logger.log(
@@ -5704,8 +5786,14 @@ class EngineService {
     String symbol,
     String resolution,
   ) async {
+    // Popups at the start of every pair check and after every switch
+    // (2026-11-28, per the user - see popups.dart).
+    await closeTvPopups(_cdp!, log: _popupLogAt('$symbol $resolution'));
     if (!(await _ensureCustomScripts())) return null;
     final switched = await setChartView(_cdp!, symbol, resolution);
+    if (switched.switched) {
+      await closeTvPopups(_cdp!, log: _popupLogAt('$symbol $resolution switch'));
+    }
     if (!switched.ok) {
       logger.log(
         'CHECKUP $symbol $resolution SWITCH FAILED: ${switched.error ?? 'timeout'} - '
@@ -5761,6 +5849,7 @@ class EngineService {
         logger.log(
           'WORM10 WAIT $symbol $resolution: indicator not applied after ${budgetSec}s (consecutive unloaded=$nextFails) - moving on',
         );
+        await _noteIndicatorData(false, '$symbol $resolution');
         return null;
       }
       await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -5801,9 +5890,16 @@ class EngineService {
           'data from another symbol.',
           level: 'ERROR',
         );
+        await _noteIndicatorData(false, '$symbol $resolution');
         return null;
       }
     }
+    // Empty plot data counts as empty for the watchdog, even when the chart
+    // itself loaded (2026-11-28).
+    await _noteIndicatorData(
+      result.zigzag.signals.isNotEmpty,
+      '$symbol $resolution',
+    );
     return result;
   }
 
@@ -9982,6 +10078,9 @@ class EngineService {
   }) async {
     if (!(await _ensureCustomScripts())) return null;
     final switched = await setChartView(_cdp!, symbol, resolution);
+    if (switched.switched) {
+      await closeTvPopups(_cdp!, log: _popupLogAt('$symbol $resolution switch'));
+    }
     if (!switched.ok) {
       logger.log(
         'CHART SWITCH FAILED to $symbol $resolution: ${switched.error ?? 'timeout'}',

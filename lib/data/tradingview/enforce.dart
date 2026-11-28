@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'cdp_client.dart';
+import 'popups.dart';
 
 /// Keeps exactly the two custom scripts attached and dialogs dismissed —
 /// ported 1:1 from lib/enforce.js. This automation is the hard-won result of
@@ -465,10 +466,21 @@ class DismissResult {
 /// (typically triggered by opening ~3 indicators at once). Must be dismissed
 /// BEFORE opening any script — it blocks the Indicators dialog from
 /// rendering, and can reappear mid-removal too.
-Future<DismissResult> dismissUpgradeDialog(CdpClient cdp) async {
+Future<DismissResult> dismissUpgradeDialog(
+  CdpClient cdp, {
+  void Function(String message, String level)? log,
+}) async {
+  // Every popup kind (dialogs, toasts, floating cards) by its X first
+  // (2026-11-28, per the user - see popups.dart); the older dialog search
+  // below stays as the fallback for anything else.
+  final popups = await closeTvPopups(cdp, log: log);
   for (var attempt = 0; attempt < 3; attempt++) {
     final target = await findDismissTarget(cdp);
-    if (target == null) return const DismissResult(closed: false);
+    if (target == null) {
+      return popups.isEmpty
+          ? const DismissResult(closed: false)
+          : DismissResult(closed: true, via: '${popups.length} popup(s) by X');
+    }
 
     await _dispatchMouseMove(cdp, target.x, target.y);
     await Future<void>.delayed(const Duration(milliseconds: 150));
