@@ -4872,6 +4872,19 @@ class EngineService {
       );
       return;
     }
+    // Opens follow the 1H/1D/1W vote (2026-11-28): the forced opposite side
+    // only opens if the vote says that side too - otherwise the next check
+    // would flip it straight back.
+    final voteAct = _lastVote[reigniteEntryKey]?.actDirection;
+    if (voteAct == null || gridDirectionOf(voteAct) != forcedDirection) {
+      _voteForced.remove(reigniteEntryKey);
+      logger.log(
+        'SL RE-IGNITE $symbol[${category.label}]: skipped - the 1H/1D/1W vote '
+        'does not say ${forcedDirection.wireValue} '
+        '(${_lastVoteText[reigniteEntryKey] ?? 'no vote'}).',
+      );
+      return;
+    }
     _lastCreateSkipReason = null;
     await _manageGridPair(
       GridPairConfig(symbol: symbol, investment: pairInvestments.investmentOf(symbol)),
@@ -5694,14 +5707,18 @@ class EngineService {
       );
       return;
     }
-    _emptyIndicatorReloads++;
     logger.log(
       'TRADINGVIEW WATCHDOG: indicator data empty or unstable on '
       '$_emptyIndicatorThreshold pairs in a row - the script is not '
       'calculating. Reloading this app\'s own tab.',
       level: 'CRITICAL',
     );
+    // Only a reload that really ran counts towards the restart (found live
+    // 2026-11-28: one capped by the 10-minute limit was counted, and the
+    // restart was asked for after a single real reload).
+    final before = _lastStuckScriptsReloadAt;
     await _reloadOwnTabForStuckScripts();
+    if (_lastStuckScriptsReloadAt != before) _emptyIndicatorReloads++;
   }
 
   /// Never kills TradingView (shared with tradingMT5's tab): asks tradingMT5
