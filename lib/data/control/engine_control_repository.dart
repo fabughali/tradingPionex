@@ -15,6 +15,7 @@ import '../identity/pair_category_store.dart';
 import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
 import '../identity/stop_loss_lock_store.dart';
+import '../identity/vote_state_store.dart';
 import '../identity/widen_applied_store.dart';
 import '../identity/retired_store.dart';
 import '../logging/app_logger.dart';
@@ -26,6 +27,7 @@ import '../models/engine_status.dart';
 import '../models/grid_bot.dart';
 import '../models/preview_grid_pair.dart';
 import '../models/running_bots_report.dart';
+import '../models/vote_state.dart';
 import '../pionex/pionex_client.dart';
 import '../risk/risk_gate.dart';
 
@@ -58,6 +60,7 @@ class StatusReport {
     required this.runningBotsReport,
     required this.availableBalance,
     this.walletBalance = 0,
+    this.votes = const {},
   });
   final bool paused;
   final bool killSwitchPresent;
@@ -70,6 +73,12 @@ class StatusReport {
   final bool pionexConfigured;
   final LastReport lastReport;
   final RunningBotsReport runningBotsReport;
+
+  /// Latest 1H/1D/1W vote record per bare uppercase base (2026-12-01), read
+  /// from the engine's `vote-state.json` independently of Pionex - so a
+  /// Pionex outage still shows the last vote on cards. Empty on a fresh
+  /// install / before the engine's first evaluation.
+  final Map<String, VoteState> votes;
 
   /// Pionex's own reported `balance.free` minus the sum of every currently
   /// WAITING bot's booked initial investment (2026-09-11, per the user:
@@ -150,6 +159,7 @@ class EngineControlRepository {
       // even though createdBots.forgetBot() already ran - by the time the
       // engine's own reconciliation pass might have caught it, the id was
       // already gone from created-bots.json, so it never got the chance.
+      voteStates = VoteStateStore(_storage),
       risk = RiskGate(_storage, loadOrInitConfig(_storage).risk),
       _logger = AppLogger(_storage);
 
@@ -235,6 +245,9 @@ class EngineControlRepository {
   /// Per-category auto-managed-bases list, 1H reusing the pre-existing
   /// single [autoManaged] instance/file for backward compat.
   final Map<AutoCategory, AutoManagedStore> autoManagedByCategory;
+
+  /// Engine-written 1H/1D/1W vote records - read-only here, shown on cards.
+  final VoteStateStore voteStates;
   final AppLogger _logger;
 
   /// Every operator action taken through this class logs an
@@ -483,6 +496,7 @@ class EngineControlRepository {
       pionexConfigured: _pionex.available,
       lastReport: readLastReport(),
       runningBotsReport: readRunningBotsReport(),
+      votes: voteStates.loadAll(),
     );
   }
 

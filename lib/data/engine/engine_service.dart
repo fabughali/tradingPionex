@@ -16,6 +16,7 @@ import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
 import '../identity/stop_loss_lock_store.dart';
 import '../identity/tp_sl_ratchet_store.dart';
+import '../identity/vote_state_store.dart';
 import '../identity/widen_applied_store.dart';
 import '../identity/retired_store.dart';
 import '../models/auto_category.dart';
@@ -32,6 +33,7 @@ import '../models/open_entry.dart';
 import '../models/preview_grid_pair.dart';
 import '../models/running_bots_report.dart';
 import '../models/range_result.dart';
+import '../models/vote_state.dart';
 import '../pionex/pionex_client.dart';
 import '../pionex/price_momentum.dart';
 import '../risk/risk_gate.dart';
@@ -83,6 +85,7 @@ class EngineService {
     entrySignalStore = EntrySignalStore(storage);
     pairCategories = PairCategoryStore(storage);
     pairInvestments = PairInvestmentStore(storage);
+    voteStateStore = VoteStateStore(storage);
     autoManagedByCategory = {
       for (final c in allAutoCategories)
         c: c == AutoCategory.oneHour
@@ -128,6 +131,9 @@ class EngineService {
   late final EntrySignalStore entrySignalStore;
   late final PairCategoryStore pairCategories;
   late final PairInvestmentStore pairInvestments;
+
+  /// Engine-written 1H/1D/1W vote records for the GUI's cards (2026-12-01).
+  late final VoteStateStore voteStateStore;
   late final BrainStore brain;
   late final PionexClient pionex;
 
@@ -6151,6 +6157,23 @@ class EngineService {
     final base = _baseOf(symbol);
     final running = _appGridForKey(_gridKey(base), AutoCategory.oneHour) != null;
     final held = !running && vote.actDirection == null;
+    // Display-only record for the GUI cards. Deliberately isolated: a
+    // failure to write it must never affect the vote/trading decision.
+    try {
+      voteStateStore.record(
+        base,
+        VoteState(
+          h1: vote.h1 == null ? null : _dirName(vote.h1!),
+          d1: vote.d1 == null ? null : _dirName(vote.d1!),
+          w1: vote.w1 == null ? null : _dirName(vote.w1!),
+          score: vote.score,
+          threshold: HybridVote.threshold,
+          blocked: vote.blocked,
+          act: vote.actDirection == null ? null : _dirName(vote.actDirection!),
+          text: text,
+        ),
+      );
+    } catch (_) {}
     try {
       final data = storage.readJsonObject(storage.voteReasonsFile) ?? {};
       final had = data[base];

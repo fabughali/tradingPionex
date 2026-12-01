@@ -734,6 +734,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       categoryOf: (id) => repo.botCategories.categoryOf(id),
                       entrySignalFor: (id) => repo.entrySignalFor(id),
                       closeCandidateFor: repo.closeCandidateFor,
+                      // 1H/1D/1W record on every auto running card
+                      // (2026-12-01) - display only, manual cards never get it.
+                      voteFor: (bot) => status.votes[bot.base
+                          .toUpperCase()
+                          .replaceAll(
+                            RegExp(r'\.PERP$', caseSensitive: false),
+                            '',
+                          )],
                       // Per the user (2026-09-12): shows this row's own
                       // category marker ONLY when it matches that
                       // category's CURRENT one - i.e. only once this bot's
@@ -874,6 +882,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           anyIgniteInFlight:
                               _activeAction?.startsWith('ignite-') ?? false,
                           voteReasonFor: repo.voteReasonFor,
+                          voteFor: (base) => status.votes[base
+                              .toUpperCase()
+                              .replaceAll(
+                                RegExp(r'\.PERP$', caseSensitive: false),
+                                '',
+                              )],
                         ),
                       ],
                     ),

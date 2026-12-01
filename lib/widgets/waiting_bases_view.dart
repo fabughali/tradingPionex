@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../data/models/auto_category.dart';
+import '../data/models/vote_state.dart';
 import '../utilities/util_string.dart';
+import 'vote_record_line.dart';
 
 /// Auto bots card's "waiting" row (2026-09-10, per the user) - shown below
 /// the running-bots table, same wrapped-chip layout as the Available
@@ -24,6 +26,7 @@ class WaitingBasesView extends StatelessWidget {
     this.isIgniting,
     this.anyIgniteInFlight = false,
     this.voteReasonFor,
+    this.voteFor,
   });
 
   final List<({String base, AutoCategory category, double investment})>
@@ -59,6 +62,10 @@ class WaitingBasesView extends StatelessWidget {
   /// The 1H/1D/1W vote text when the vote is holding this pair (2026-11-28),
   /// e.g. "1H LONG / 1D SHORT / 1W SHORT = 20% LONG -> below 50%".
   final String? Function(String base)? voteReasonFor;
+
+  /// This base's latest 1H/1D/1W vote record (2026-12-01), shown on the
+  /// waiting card in addition to [voteReasonFor]. Null hides the line.
+  final VoteState? Function(String base)? voteFor;
 
   /// "SYMBOL/CATEGORY" the waiting engine is retrying right now, empty
   /// whenever it isn't running (2026-09-11, per the user: "add status below
@@ -111,6 +118,7 @@ class WaitingBasesView extends StatelessWidget {
                             : () => onIgnite!(w.base, w.category),
                         igniting: isIgniting?.call(w.base, w.category) ?? false,
                         voteReason: voteReasonFor?.call(w.base),
+                        vote: voteFor?.call(w.base),
                         thunderDisabled:
                             anyIgniteInFlight &&
                             !(isIgniting?.call(w.base, w.category) ?? false),
@@ -181,6 +189,7 @@ class _WaitingCard extends StatelessWidget {
     this.igniting = false,
     this.thunderDisabled = false,
     this.voteReason,
+    this.vote,
   });
 
   final String symbol;
@@ -191,6 +200,7 @@ class _WaitingCard extends StatelessWidget {
   final bool igniting;
   final bool thunderDisabled;
   final String? voteReason;
+  final VoteState? vote;
 
   @override
   Widget build(BuildContext context) {
@@ -301,6 +311,10 @@ class _WaitingCard extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
           ),
+          if (vote != null) ...[
+            const SizedBox(height: 8),
+            VoteRecordLine(vote: vote!),
+          ],
         ],
       ),
     );

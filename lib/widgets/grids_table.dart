@@ -6,7 +6,9 @@ import '../core/core_theme.dart';
 import '../data/identity/entry_signal_store.dart';
 import '../data/models/auto_category.dart';
 import '../data/models/grid_bot.dart';
+import '../data/models/vote_state.dart';
 import '../utilities/util_string.dart';
+import 'vote_record_line.dart';
 import 'bot_actions_menu.dart';
 import 'bot_add_investment_sheet.dart';
 import 'bot_margin_sheet.dart';
@@ -49,6 +51,7 @@ class GridsTable extends StatefulWidget {
     this.cycleMarkerFor,
     this.entrySignalFor,
     this.closeCandidateFor,
+    this.voteFor,
     this.asCards = false,
     this.cardSort,
     this.favoriteIds = const {},
@@ -175,6 +178,11 @@ class GridsTable extends StatefulWidget {
   /// EngineControlRepository.closeCandidateFor.
   final ({String kind, DateTime barTime, DateTime eta})? Function(GridBot bot)?
   closeCandidateFor;
+
+  /// This bot's latest 1H/1D/1W vote record (2026-12-01), shown on auto
+  /// running cards only - the vote only controls auto trading. Null hides the
+  /// line (manual cards never pass this).
+  final VoteState? Function(GridBot bot)? voteFor;
 
   @override
   State<GridsTable> createState() => _GridsTableState();
@@ -961,6 +969,10 @@ class _GridsTableState extends State<GridsTable> {
               ),
             ],
           ),
+          if (widget.voteFor?.call(g) case final vote?) ...[
+            const SizedBox(height: 4),
+            VoteRecordLine(vote: vote),
+          ],
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(10),

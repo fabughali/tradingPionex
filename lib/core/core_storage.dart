@@ -126,6 +126,12 @@ class CoreStorage {
   /// shown on the Waiting card. Engine-only writer (2026-11-28).
   String get voteReasonsFile => p.join(logsDir, 'vote-reasons.json');
 
+  /// Latest 1H/1D/1W vote record per base (see `VoteStateStore`, 2026-12-01) -
+  /// written by the engine on every vote evaluation so the GUI can show the
+  /// record on running and waiting cards even when no waiting reason is set.
+  /// Engine-only writer.
+  String get voteStateFile => p.join(logsDir, 'vote-state.json');
+
   String get openedWithoutStartFile =>
       p.join(logsDir, 'opened-without-start-position.json');
 
