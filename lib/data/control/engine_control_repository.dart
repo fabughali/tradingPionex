@@ -15,6 +15,7 @@ import '../identity/pair_category_store.dart';
 import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
 import '../identity/stop_loss_lock_store.dart';
+import '../identity/sll_disabled_store.dart';
 import '../identity/vote_state_store.dart';
 import '../identity/widen_applied_store.dart';
 import '../identity/retired_store.dart';
@@ -138,6 +139,7 @@ class EngineControlRepository {
       botCategories = BotCategoryStore(_storage),
       stopLossLock = StopLossLockStore(_storage),
       stopLossLockState = StopLossLockStateStore(_storage),
+      sllDisabled = SllDisabledStore(_storage),
       entrySignals = EntrySignalStore(_storage),
       pairCategories = PairCategoryStore(_storage),
       pairInvestments = PairInvestmentStore(_storage),
@@ -187,6 +189,9 @@ class EngineControlRepository {
   /// so far) - the engine's own process writes this; read here only so the
   /// GUI can show it (e.g. on the bot details screen).
   final StopLossLockStateStore stopLossLockState;
+
+  /// Per-bot SLL OFF switch (default ON) - GUI writes, engine reads.
+  final SllDisabledStore sllDisabled;
 
   /// Per-buOrderId entry-signal record (2026-09-26, per the user: "the
   /// record should be one out of those 60 entries") - which of the user's
@@ -656,6 +661,15 @@ class EngineControlRepository {
     } catch (_) {
       return 0;
     }
+  }
+
+  /// buOrderIds where SLL is turned OFF by the user (default ON).
+  Set<String> sllDisabledIds() => sllDisabled.disabledIds();
+
+  Future<bool> setSllDisabled(String buOrderId, bool disabled) async {
+    final now = sllDisabled.setDisabled(buOrderId, disabled);
+    _log('SLL ${now ? 'OFF' : 'ON'} for bot $buOrderId.');
+    return now;
   }
 
   /// Power ON succeeded: remember it, so the watchdog keeps the engine up.

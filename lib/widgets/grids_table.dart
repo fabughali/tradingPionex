@@ -56,6 +56,8 @@ class GridsTable extends StatefulWidget {
     this.cardSort,
     this.favoriteIds = const {},
     this.manualTpSlIds = const {},
+    this.sllDisabledIds = const {},
+    this.onToggleSll,
   });
 
   /// Bots opened as favorite trades - a star on their card.
@@ -63,6 +65,12 @@ class GridsTable extends StatefulWidget {
 
   /// Bots whose TP/SL the user set by hand (SLL off) - shown as a badge.
   final Set<String> manualTpSlIds;
+
+  /// buOrderIds where SLL is turned OFF by the user (default ON).
+  final Set<String> sllDisabledIds;
+
+  /// Toggles SLL for one bot. Default is ON; disabling affects only this trade.
+  final Future<void> Function(GridBot bot, bool disabled)? onToggleSll;
 
   /// tradingMT5-style running cards instead of the table (Auto bots).
   final bool asCards;
@@ -940,6 +948,7 @@ class _GridsTableState extends State<GridsTable> {
                           scheme.primary,
                         ),
                       ),
+                    _sllToggle(g),
                   ],
                 ),
               ),
@@ -1106,6 +1115,50 @@ class _GridsTableState extends State<GridsTable> {
   /// a vertical-dots dropdown with the Last switch (stays open, updates in
   /// place), Adjust margin, Add investment, Convert to manual and, after a
   /// divider, Stop.
+  Widget _sllToggle(GridBot g) {
+    final disabled = widget.sllDisabledIds.contains(g.buOrderId);
+    final on = !disabled;
+    final color = on ? Colors.teal : Theme.of(context).colorScheme.outline;
+    return Tooltip(
+      message: on
+          ? 'SLL is ON for this trade. Tap to turn OFF (this trade only).'
+          : 'SLL is OFF for this trade. Tap to turn ON.',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: widget.onToggleSll == null
+            ? null
+            : () => widget.onToggleSll!(g, !disabled),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                on ? Icons.lock_outline : Icons.lock_open,
+                size: 12,
+                color: color,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                on ? 'SLL ON' : 'SLL OFF',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _cardMoreMenu(GridBot g, {required bool lastOn}) {
     final scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<String>(

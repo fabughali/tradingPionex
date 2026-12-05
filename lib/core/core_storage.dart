@@ -118,6 +118,11 @@ class CoreStorage {
   /// the GUI, read by the engine every SLL pass.
   String get manualTpSlFile => p.join(logsDir, 'manual-tp-sl.json');
 
+  /// buOrderIds where SLL is turned OFF by the user (2026-12-05). Default is
+  /// ON for every trade; only IDs in this file are skipped by SLL. GUI writes,
+  /// engine reads.
+  String get sllDisabledFile => p.join(logsDir, 'sll-disabled.json');
+
   /// buOrderIds opened with their normal range because no safe
   /// starting-position range existed (2026-11-18) - the no-position
   /// backstop leaves these alone. Engine-only writer.

@@ -15,6 +15,7 @@ import '../identity/pair_category_store.dart';
 import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
 import '../identity/stop_loss_lock_store.dart';
+import '../identity/sll_disabled_store.dart';
 import '../identity/tp_sl_ratchet_store.dart';
 import '../identity/vote_state_store.dart';
 import '../identity/widen_applied_store.dart';
@@ -81,6 +82,7 @@ class EngineService {
     tpSlRatchet = TpSlRatchetStore(storage);
     stopLossLock = StopLossLockStore(storage);
     stopLossLockState = StopLossLockStateStore(storage);
+    sllDisabled = SllDisabledStore(storage);
     favoriteTrades = FavoriteTradesStore(storage);
     entrySignalStore = EntrySignalStore(storage);
     pairCategories = PairCategoryStore(storage);
@@ -127,6 +129,9 @@ class EngineService {
   /// Per-buOrderId Stop Loss Lock state (the highest profit-floor SL
   /// percentage locked in so far) - see [StopLossLockStateStore].
   late final StopLossLockStateStore stopLossLockState;
+
+  /// Per-bot SLL OFF switch (default ON) - GUI writes, engine reads.
+  late final SllDisabledStore sllDisabled;
   late final FavoriteTradesStore favoriteTrades;
   late final EntrySignalStore entrySignalStore;
   late final PairCategoryStore pairCategories;
@@ -7135,16 +7140,29 @@ class EngineService {
     try {
       final orders = await pionex.getActiveGrids();
       final manualTpSl = _manualTpSlIds();
+      final sllDisabledIds = sllDisabled.disabledIds();
       for (final raw in orders) {
         final id =
             (raw['buOrderId'] ?? (raw['buOrderData'] as Map?)?['buOrderId'])
                 ?.toString();
-        if (id == null || !createdBots.isAppInitiated(id)) continue;
-        final bot = GridBot.fromPionexOrder(raw, appInitiated: true);
+        if (id == null) continue;
+        final appInitiated = createdBots.isAppInitiated(id);
+        final bot = GridBot.fromPionexOrder(raw, appInitiated: appInitiated);
         if (bot.isManuallyInterrupted) continue;
-        _ensureOnAutoList(bot);
+        // Per-trade SLL toggle (default ON): only this trade is skipped.
+        if (sllDisabledIds.contains(id)) continue;
+        if (appInitiated) {
+          _ensureOnAutoList(bot);
+          try {
+            if (await _closeIfNoStartingPosition(bot, raw)) continue;
+          } catch (e) {
+            logger.log(
+              'SLL ${bot.pairKey} (${bot.buOrderId}) pre-check failed: $e',
+              level: 'ERROR',
+            );
+          }
+        }
         try {
-          if (await _closeIfNoStartingPosition(bot, raw)) continue;
           await _sllCheck(bot, manualTpSl: manualTpSl.contains(id));
         } catch (e) {
           logger.log(

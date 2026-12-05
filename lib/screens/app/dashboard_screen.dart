@@ -789,6 +789,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             'Retired ${bots.length} bot(s) — will finish naturally and never auto-recreate.',
                       ),
                       manualTpSlIds: repo.manualTpSlIds(),
+                      sllDisabledIds: repo.sllDisabledIds(),
+                      onToggleSll: (bot, disabled) => _run(
+                        'sll-${bot.buOrderId}',
+                        () async {
+                          await repo.setSllDisabled(bot.buOrderId, disabled);
+                        },
+                        successMessage:
+                            'SLL ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
+                      ),
                       onBulkConvertToManual: (bots) => _run(
                         'convert-to-manual-selected',
                         () async {
@@ -923,6 +932,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           closeCandidateFor: repo.closeCandidateFor,
                           favoriteIds: repo.favoriteBotIds(),
                           manualTpSlIds: repo.manualTpSlIds(),
+                          sllDisabledIds: repo.sllDisabledIds(),
+                          onToggleSll: (bot, disabled) => _run(
+                            'sll-${bot.buOrderId}',
+                            () async {
+                              await repo.setSllDisabled(bot.buOrderId, disabled);
+                            },
+                            successMessage:
+                                'SLL ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
+                          ),
                           // Auto is 1H only (per the user, 2026-11-16) - no
                           // timeframe to pick; the engine reverse-checks it.
                           onBulkConvertToAuto: (bots) => _run(
