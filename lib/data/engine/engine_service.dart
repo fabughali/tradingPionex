@@ -650,6 +650,7 @@ class EngineService {
     _selfExitCheckTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _checkForSelfExit();
       _checkGuiHeartbeat();
+      _checkPowerOff();
     });
     _pnlSettlementTimer = Timer.periodic(
       const Duration(minutes: 5),
@@ -765,6 +766,20 @@ class EngineService {
       level: 'CRITICAL',
     );
     _selfExitRequested.complete('gui heartbeat stale');
+  }
+
+  /// Power OFF means the engine must not run. The GUI normally stops the
+  /// process directly, but this is a defensive backstop (e.g. if the process
+  /// outlived the GUI's stop request).
+  void _checkPowerOff() {
+    if (_selfExitRequested.isCompleted) return;
+    if (storage.fileExists(storage.powerOnFile)) return;
+    logger.log(
+      'POWER OFF: power-on marker is missing - shutting the engine process down. '
+      'Turn Power on in the GUI to relaunch it.',
+      level: 'CRITICAL',
+    );
+    _selfExitRequested.complete('power off');
   }
 
   /// A multi-symbol Start that was paused mid-list (waiting for an Auto
