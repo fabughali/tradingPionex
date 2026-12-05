@@ -226,7 +226,7 @@ class _GridsTableState extends State<GridsTable> {
   set _cardSort(CardSort v) => _ownCardSort = v;
 
   List<GridBot> _sortedCards(List<GridBot> bots) {
-    double pct(GridBot g) => g.profitPercent ?? g.profitAmount ?? 0;
+    double pnl(GridBot g) => g.profitAmount ?? 0;
     final out = [...bots];
     switch (_cardSort) {
       case CardSort.aToZ:
@@ -234,9 +234,9 @@ class _GridsTableState extends State<GridsTable> {
       case CardSort.zToA:
         out.sort((a, b) => b.pairKey.compareTo(a.pairKey));
       case CardSort.gainers:
-        out.sort((a, b) => pct(b).compareTo(pct(a)));
+        out.sort((a, b) => pnl(b).compareTo(pnl(a)));
       case CardSort.losers:
-        out.sort((a, b) => pct(a).compareTo(pct(b)));
+        out.sort((a, b) => pnl(a).compareTo(pnl(b)));
       case CardSort.duration:
         out.sort(
           (a, b) => (b.duration ?? Duration.zero).compareTo(a.duration ?? Duration.zero),
