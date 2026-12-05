@@ -7161,21 +7161,20 @@ class EngineService {
             (raw['buOrderId'] ?? (raw['buOrderData'] as Map?)?['buOrderId'])
                 ?.toString();
         if (id == null) continue;
-        final appInitiated = createdBots.isAppInitiated(id);
-        final bot = GridBot.fromPionexOrder(raw, appInitiated: appInitiated);
+        // Manual bots are never touched - no SLL, no close, no signal action.
+        if (!createdBots.isAppInitiated(id)) continue;
+        final bot = GridBot.fromPionexOrder(raw, appInitiated: true);
         if (bot.isManuallyInterrupted) continue;
         // Per-trade SLL toggle (default ON): only this trade is skipped.
         if (sllDisabledIds.contains(id)) continue;
-        if (appInitiated) {
-          _ensureOnAutoList(bot);
-          try {
-            if (await _closeIfNoStartingPosition(bot, raw)) continue;
-          } catch (e) {
-            logger.log(
-              'SLL ${bot.pairKey} (${bot.buOrderId}) pre-check failed: $e',
-              level: 'ERROR',
-            );
-          }
+        _ensureOnAutoList(bot);
+        try {
+          if (await _closeIfNoStartingPosition(bot, raw)) continue;
+        } catch (e) {
+          logger.log(
+            'SLL ${bot.pairKey} (${bot.buOrderId}) pre-check failed: $e',
+            level: 'ERROR',
+          );
         }
         try {
           await _sllCheck(bot, manualTpSl: manualTpSl.contains(id));
