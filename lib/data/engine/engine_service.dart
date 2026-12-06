@@ -7143,10 +7143,10 @@ class EngineService {
   }
 
   /// Stop Loss Lock (rewritten 2026-11-09, per the user - rules in
-  /// `sll_rules.dart`): mandatory for every running Auto bot, no toggle,
-  /// runs every 5 seconds. Manual bots are never touched. Reads Pionex's
-  /// active bots fresh on every pass so investment / extra margin / position
-  /// are never stale after a top-up.
+  /// `sll_rules.dart`): runs every 5 seconds for every running bot (auto and
+  /// manual). Per-trade toggle (default ON) can disable SLL for one trade only.
+  /// Reads Pionex's active bots fresh on every pass so investment / extra margin
+  /// / position are never stale after a top-up.
   Future<void> _runSllSweep() async {
     // Auto off = the engine does nothing at all (per the user, 2026-11-08).
     if (_forceStopActive()) return;
@@ -7161,20 +7161,21 @@ class EngineService {
             (raw['buOrderId'] ?? (raw['buOrderData'] as Map?)?['buOrderId'])
                 ?.toString();
         if (id == null) continue;
-        // Manual bots are never touched - no SLL, no close, no signal action.
-        if (!createdBots.isAppInitiated(id)) continue;
-        final bot = GridBot.fromPionexOrder(raw, appInitiated: true);
+        final appInitiated = createdBots.isAppInitiated(id);
+        final bot = GridBot.fromPionexOrder(raw, appInitiated: appInitiated);
         if (bot.isManuallyInterrupted) continue;
         // Per-trade SLL toggle (default ON): only this trade is skipped.
         if (sllDisabledIds.contains(id)) continue;
-        _ensureOnAutoList(bot);
-        try {
-          if (await _closeIfNoStartingPosition(bot, raw)) continue;
-        } catch (e) {
-          logger.log(
-            'SLL ${bot.pairKey} (${bot.buOrderId}) pre-check failed: $e',
-            level: 'ERROR',
-          );
+        if (appInitiated) {
+          _ensureOnAutoList(bot);
+          try {
+            if (await _closeIfNoStartingPosition(bot, raw)) continue;
+          } catch (e) {
+            logger.log(
+              'SLL ${bot.pairKey} (${bot.buOrderId}) pre-check failed: $e',
+              level: 'ERROR',
+            );
+          }
         }
         try {
           await _sllCheck(bot, manualTpSl: manualTpSl.contains(id));
