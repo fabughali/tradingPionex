@@ -197,7 +197,18 @@ class GridsTable extends StatefulWidget {
 }
 
 /// Card sort (per the user, 2026-11-14), cycled by the sort icon.
-enum CardSort { aToZ, zToA, gainers, losers, duration }
+/// Gainers/losers come in two flavours (per the user, 2026-12-06): by
+/// dollar P&L and by percentage P&L - the same cycle drives BOTH the
+/// auto and the manual lists.
+enum CardSort {
+  aToZ,
+  zToA,
+  gainers,
+  losers,
+  gainersPercent,
+  losersPercent,
+  duration,
+}
 
 /// The sort as an icon-only button (per the user: next to the Auto bots
 /// count, no text); its tooltip names the current sort.
@@ -205,8 +216,10 @@ Widget cardSortIconButton(CardSort sort, VoidCallback onPressed) {
   final (icon, label) = switch (sort) {
     CardSort.aToZ => (Icons.arrow_downward, 'A to Z'),
     CardSort.zToA => (Icons.arrow_upward, 'Z to A'),
-    CardSort.gainers => (Icons.trending_up, 'Top gainers first'),
-    CardSort.losers => (Icons.trending_down, 'Top losers first'),
+    CardSort.gainers => (Icons.trending_up, 'Top gainers (\$) first'),
+    CardSort.losers => (Icons.trending_down, 'Top losers (\$) first'),
+    CardSort.gainersPercent => (Icons.percent, 'Top gainers (%) first'),
+    CardSort.losersPercent => (Icons.percent, 'Top losers (%) first'),
     CardSort.duration => (Icons.schedule, 'Longest duration first'),
   };
   return IconButton(
@@ -220,30 +233,42 @@ Widget cardSortIconButton(CardSort sort, VoidCallback onPressed) {
 CardSort nextCardSort(CardSort s) =>
     CardSort.values[(s.index + 1) % CardSort.values.length];
 
+/// Orders [bots] by [sort] - shared by the auto and manual lists so both
+/// sort identically. Dollar sorts use profitAmount, percent sorts use
+/// profitPercent; a missing value counts as 0.
+List<GridBot> sortGridCards(List<GridBot> bots, CardSort sort) {
+  double pnl(GridBot g) => g.profitAmount ?? 0;
+  double pnlPct(GridBot g) => g.profitPercent ?? 0;
+  final out = [...bots];
+  switch (sort) {
+    case CardSort.aToZ:
+      out.sort((a, b) => a.pairKey.compareTo(b.pairKey));
+    case CardSort.zToA:
+      out.sort((a, b) => b.pairKey.compareTo(a.pairKey));
+    case CardSort.gainers:
+      out.sort((a, b) => pnl(b).compareTo(pnl(a)));
+    case CardSort.losers:
+      out.sort((a, b) => pnl(a).compareTo(pnl(b)));
+    case CardSort.gainersPercent:
+      out.sort((a, b) => pnlPct(b).compareTo(pnlPct(a)));
+    case CardSort.losersPercent:
+      out.sort((a, b) => pnlPct(a).compareTo(pnlPct(b)));
+    case CardSort.duration:
+      out.sort(
+        (a, b) =>
+            (b.duration ?? Duration.zero).compareTo(a.duration ?? Duration.zero),
+      );
+  }
+  return out;
+}
+
 class _GridsTableState extends State<GridsTable> {
   CardSort _ownCardSort = CardSort.aToZ;
   CardSort get _cardSort => widget.cardSort ?? _ownCardSort;
   set _cardSort(CardSort v) => _ownCardSort = v;
 
-  List<GridBot> _sortedCards(List<GridBot> bots) {
-    double pnl(GridBot g) => g.profitAmount ?? 0;
-    final out = [...bots];
-    switch (_cardSort) {
-      case CardSort.aToZ:
-        out.sort((a, b) => a.pairKey.compareTo(b.pairKey));
-      case CardSort.zToA:
-        out.sort((a, b) => b.pairKey.compareTo(a.pairKey));
-      case CardSort.gainers:
-        out.sort((a, b) => pnl(b).compareTo(pnl(a)));
-      case CardSort.losers:
-        out.sort((a, b) => pnl(a).compareTo(pnl(b)));
-      case CardSort.duration:
-        out.sort(
-          (a, b) => (b.duration ?? Duration.zero).compareTo(a.duration ?? Duration.zero),
-        );
-    }
-    return out;
-  }
+  List<GridBot> _sortedCards(List<GridBot> bots) =>
+      sortGridCards(bots, _cardSort);
 
   Widget _cardSortButton() => Align(
     alignment: Alignment.centerRight,

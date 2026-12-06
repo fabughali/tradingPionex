@@ -50,9 +50,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool _userSetPower = false;
 
   /// The Auto cards' sort, chosen by the icon next to the count.
-  CardSort _autoSort = CardSort.aToZ;
-  // Manual bots keep their own sort (per the user, 2026-11-16).
-  CardSort _manualSort = CardSort.aToZ;
+  /// Default on GUI start (per the user, 2026-12-06): dollar P&L, top
+  /// gainers first - for both lists.
+  CardSort _autoSort = CardSort.gainers;
+  // Manual bots keep their own sort (per the user, 2026-11-16), same
+  // dollar-gainers default (per the user, 2026-12-06).
+  CardSort _manualSort = CardSort.gainers;
 
   /// App open == Power on (per the user, 2026-11-13 - e.g. after a Windows
   /// restart, when the app starts with Windows). Waits for the launch-time
