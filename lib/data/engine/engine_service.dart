@@ -6299,13 +6299,11 @@ class EngineService {
       return forced(anchor, 'nothing running - open ${_dirName(act)}', score: vote.score);
     }
     if (running != null && tradeDirectionOf(running) != act) {
-      final botId = existing?.buOrderId ?? entry?.buOrderId;
+      final botId = existing.buOrderId;
       final entryScore = _entryVoteScoreForBot(botId, entry: entry);
       if (entryScore == null) {
-        if (botId != null) {
-          _adoptEntryVoteScore(botId, vote.score,
-              reason: 'legacy/no stored entry score - adopted current vote once');
-        }
+        _adoptEntryVoteScore(botId, vote.score,
+            reason: 'legacy/no stored entry score - adopted current vote once');
       } else if (vote.score < entryScore) {
         logger.log(
           'HYBRID VOTE $entryKey: opposite ${_dirName(act)} blocked by entry-strength lock '

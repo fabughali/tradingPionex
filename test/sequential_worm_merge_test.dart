@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:trading_pionex/data/models/signal.dart';
 import 'package:trading_pionex/data/tradingview/signals_reader.dart';
 
 void main() {
