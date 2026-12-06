@@ -24,6 +24,20 @@ void main() {
     });
   });
 
+  group('sllTopUpOnCooldown', () {
+    final t0 = DateTime(2026, 12, 6, 12);
+    test('30 minutes between adds', () {
+      expect(sllTopUpPnlPercent, 300);
+      expect(sllTopUpCooldown, const Duration(minutes: 30));
+      expect(sllLockPauseAfterTopUp, const Duration(minutes: 30));
+      expect(sllTopUpOnCooldown(null, t0), isFalse);
+      expect(sllTopUpOnCooldown(t0, t0.add(const Duration(minutes: 5))), isTrue);
+      expect(sllTopUpOnCooldown(t0, t0.add(const Duration(minutes: 29))), isTrue);
+      expect(sllTopUpOnCooldown(t0, t0.add(const Duration(minutes: 30))), isFalse);
+      expect(sllTopUpOnCooldown(t0, t0.add(const Duration(hours: 2))), isFalse);
+    });
+  });
+
   group('sllLockUsd', () {
     test('nothing below \$50', () {
       expect(sllLockUsd(49.99), isNull);

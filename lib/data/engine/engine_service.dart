@@ -7006,7 +7006,7 @@ class EngineService {
               // not recycled in sll?" - `entry.investment` is the ORIGINAL
               // full budget requested at open time (e.g. TRX's real $8),
               // fixed forever - it never reflected any later top-up the
-              // +200% Stop Loss Lock investment ratchet added via
+              // +300% Stop Loss Lock investment ratchet added via
               // `investInFuturesGrid` (which only ever grows
               // `bot.actualInvestment`, the "actual"/deployed slice of that
               // budget - `bot.extraMargin` is the untouched reserve
@@ -7682,14 +7682,18 @@ class EngineService {
     final actual = bot.actualInvestment;
     if (profit == null || pct == null || actual == null || actual <= 0) return;
 
-    // 2. P&L >= 200%: move extra margin into the investment.
+    // 2. P&L >= 300%: move extra margin into the investment.
     final pending = _sllPendingTopUp[id];
     if (pending != null &&
         (actual >= pending.expectedActual - 0.005 ||
             DateTime.now().difference(pending.at) > const Duration(seconds: 60))) {
       _sllPendingTopUp.remove(id);
     }
-    if (pct >= 200 && !_sllPendingTopUp.containsKey(id)) {
+    // 30 min between adds (per the user, 2026-12-06): even while P&L stays
+    // >= 300%, no new top-up until 30 min after the last one.
+    if (pct >= sllTopUpPnlPercent &&
+        !_sllPendingTopUp.containsKey(id) &&
+        !sllTopUpOnCooldown(stopLossLockState.lastTopUpAt(id), DateTime.now())) {
       final x = sllTopUpAmount(
         actualInvestment: actual,
         extraMargin: bot.extraMargin ?? 0,
@@ -7703,7 +7707,7 @@ class EngineService {
     // 3. P&L >= $50: SL at P&L - $20 ($10 steps), only ever up. Set on
     //    Pionex as a $ trigger (`profit_amount`, the same type the gear
     //    menu's TP/SL editor uses for P&L in $), per the user.
-    //    After a top-up SL stays blank for 10 minutes from the last top-up,
+    //    After a top-up SL stays blank for 30 minutes from the last top-up,
     //    then the lock starts from scratch (per the user, 2026-11-15).
     final lastTopUp = stopLossLockState.lastTopUpAt(id);
     if (lastTopUp != null &&
@@ -7794,7 +7798,7 @@ class EngineService {
     stopLossLockState.markSlClearedForTopUp(id, DateTime.now());
     logger.log(
       'SLL ${bot.pairKey} ($id): SL set blank before the top-up - the \$50 lock '
-      'restarts from scratch 10 min after the last top-up.',
+      'restarts from scratch 30 min after the last top-up.',
     );
     await pionex.reduceMargin(buOrderId: id, amount: amount);
     await Future<void>.delayed(const Duration(seconds: 3));
@@ -7820,7 +7824,7 @@ class EngineService {
       at: DateTime.now(),
     );
     logger.log(
-      'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% >= 200% - moved '
+      'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% >= ${sllTopUpPnlPercent.toStringAsFixed(0)}% - moved '
       '\$${amount.toStringAsFixed(2)} from extra margin to investment '
       '(\$${actual.toStringAsFixed(2)} -> \$${(actual + amount).toStringAsFixed(2)}).',
     );
@@ -8408,7 +8412,7 @@ class EngineService {
       // like an untagged one - it's no longer restricted to only ending
       // via Pionex's own real TP/SL. Stop Loss Lock's OWN separate
       // behavior (no SL protection below +100% P&L, its own faster
-      // reversal-signal check that locks a tighter SL, the +200%
+      // reversal-signal check that locks a tighter SL, the +300%
       // investment ratchet) is untouched and keeps running independently -
       // this just means the bot ALSO has a live exit path via the normal
       // decision rule now, on top of that.
