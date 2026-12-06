@@ -11,6 +11,8 @@ import '../identity/bot_category_store.dart';
 import '../identity/created_bots_store.dart';
 import '../identity/entry_signal_store.dart';
 import '../identity/favorite_trades_store.dart';
+import '../identity/higher_timeframe_reference_store.dart';
+import 'auto_allocator.dart';
 import '../identity/pair_category_store.dart';
 import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
@@ -88,6 +90,7 @@ class EngineService {
     pairCategories = PairCategoryStore(storage);
     pairInvestments = PairInvestmentStore(storage);
     voteStateStore = VoteStateStore(storage);
+    htfRefStore = HigherTimeframeReferenceStore(storage);
     autoManagedByCategory = {
       for (final c in allAutoCategories)
         c: c == AutoCategory.oneHour
@@ -139,6 +142,7 @@ class EngineService {
 
   /// Engine-written 1H/1D/1W vote records for the GUI's cards (2026-12-01).
   late final VoteStateStore voteStateStore;
+  late final HigherTimeframeReferenceStore htfRefStore;
   late final BrainStore brain;
   late final PionexClient pionex;
 
@@ -5858,42 +5862,61 @@ class EngineService {
     logger.log(
       'INDICATOR WAIT $symbol $resolution: waiting up to ${budgetSec}s for the latest bar to load.',
     );
-    Future<Worm10Check> read(String label) => readWorm10Signals(
-      _cdp!,
-      chartSymbolFor(symbol),
-      customScripts[0].scriptIdPart,
-      customScripts[1].scriptIdPart,
-      onDebugError: (msg) =>
-          logger.log('WORM10 DEBUG ($label) $symbol $resolution: $msg'),
-    );
-    Worm10Check result;
+    Future<({Worm10Check? check, bool notReady, String? skipReason})> read(String label) async {
+      final spy = await readSpy9RsiSignalsRaw(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[1].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 DEBUG ($label spy_9_26) $symbol $resolution: $msg'),
+      );
+      final worm = await readWorm10OnlySignals(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[0].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 DEBUG ($label worm_10_26) $symbol $resolution: $msg'),
+      );
+      final merged = mergeSequentialWorm10Snapshots(spy: spy, worm: worm);
+      return (check: merged.check, notReady: merged.notReady, skipReason: merged.skipReason);
+    }
+    Worm10Check? result;
     while (true) {
-      result = await read('read');
-      if (result.latestBarTime != null) {
+      final r = await read('read');
+      if (r.check != null && r.check!.latestBarTime != null) {
+        result = r.check;
         _indicatorWaitFailures.remove(waitKey);
         break;
       }
+      final notReady = r.notReady;
       if (DateTime.now().difference(started).inSeconds >= budgetSec) {
-        // Same floor-retry escape as the original ladder (2026-09-16 fix,
-        // carried over unchanged) - see the historical doc in this
-        // function's git history for the full "why".
+        if (notReady) {
+          logger.log(
+            'WORM10 WAIT $symbol $resolution: not ready after ${budgetSec}s (empty after chart switch) - quiet skip.',
+          );
+          return null;
+        }
         final nextFails = fails + 1;
         final floorIndex = waitLadderSec.length - 1;
         final atFloorFor = nextFails - floorIndex;
         if (fails >= floorIndex && atFloorFor >= _indicatorWaitFloorRetries) {
           _indicatorWaitFailures[waitKey] = 0;
           logger.log(
-            'WORM10 WAIT $symbol $resolution: stuck at the shortest wait (${budgetSec}s) for $atFloorFor extra attempts - '
-            'resetting to a full ${waitLadderSec.first}s budget to check whether this has become a transient/systemic issue.',
+            'WORM10 WAIT $symbol $resolution: stuck at the shortest wait (${budgetSec}s) for $atFloorFor extra attempts - resetting to a full ${waitLadderSec.first}s budget.',
           );
         } else {
           _indicatorWaitFailures[waitKey] = nextFails;
         }
         logger.log(
-          'WORM10 WAIT $symbol $resolution: indicator not applied after ${budgetSec}s (consecutive unloaded=$nextFails) - moving on',
+          'WORM10 WAIT $symbol $resolution: indicator not applied after ${budgetSec}s (${r.skipReason ?? "no bar time"}) - moving on',
         );
         await _noteIndicatorData(false, '$symbol $resolution');
         return null;
+      }
+      if (notReady) {
+        logger.log('WORM10 WAIT $symbol $resolution: not ready (empty chart window) - waiting for real bars.');
+      } else {
+        logger.log(
+          'WORM10 WAIT $symbol $resolution: read not usable (${r.skipReason ?? "no bar time"}) - retrying.',
+        );
       }
       await Future<void>.delayed(const Duration(milliseconds: 1500));
     }
@@ -5908,29 +5931,35 @@ class EngineService {
       for (var attempt = 0; attempt < settleAttempts; attempt++) {
         await Future<void>.delayed(const Duration(seconds: 2));
         final recheck = await read('settle');
-        final prevLast = result.zigzag.signals.isEmpty ? null : result.zigzag.signals.last;
-        final nextLast = recheck.zigzag.signals.isEmpty ? null : recheck.zigzag.signals.last;
+        if (recheck.check == null || recheck.check!.latestBarTime == null) {
+          logger.log(
+            recheck.notReady
+                ? 'WORM10 SETTLE $symbol $resolution: not ready after symbol switch (attempt ${attempt + 1}/$settleAttempts) - waiting.'
+                : 'WORM10 SETTLE $symbol $resolution: read not usable after symbol switch (${recheck.skipReason}) (attempt ${attempt + 1}/$settleAttempts) - retrying.',
+          );
+          continue;
+        }
+        final next = recheck.check!;
+        final prev = result!;
+        final prevLast = prev.zigzag.signals.isEmpty ? null : prev.zigzag.signals.last;
+        final nextLast = next.zigzag.signals.isEmpty ? null : next.zigzag.signals.last;
         final agree = nextLast != null &&
             prevLast?.time == nextLast.time &&
             prevLast?.tag == nextLast.tag;
-        result = recheck;
+        result = next;
         if (agree) {
           stable = true;
           break;
         }
         logger.log(
           nextLast == null
-              ? 'WORM10 SETTLE $symbol $resolution: indicator data not calculated yet '
-                    'after the symbol switch (attempt ${attempt + 1}/$settleAttempts) - waiting.'
-              : 'WORM10 SETTLE $symbol $resolution: signal data still settling after '
-                    'the symbol switch (attempt ${attempt + 1}/$settleAttempts) - retrying.',
+              ? 'WORM10 SETTLE $symbol $resolution: indicator data not calculated yet after the symbol switch (attempt ${attempt + 1}/$settleAttempts) - waiting.'
+              : 'WORM10 SETTLE $symbol $resolution: signal data still settling after the symbol switch (attempt ${attempt + 1}/$settleAttempts) - retrying.',
         );
       }
       if (!stable) {
         logger.log(
-          'WORM10 SETTLE $symbol $resolution: signal data never stabilized after '
-          'switching charts - skipping rather than risk acting on possibly-stale '
-          'data from another symbol.',
+          'WORM10 SETTLE $symbol $resolution: signal data never stabilized after switching charts - skipping rather than risk acting on possibly-stale data from another symbol.',
           level: 'ERROR',
         );
         await _noteIndicatorData(false, '$symbol $resolution');
@@ -5938,12 +5967,13 @@ class EngineService {
       }
     }
     // Empty plot data counts as empty for the watchdog, even when the chart
-    // itself loaded (2026-11-28).
+    // itself loaded (2026-11-28). Not-ready returns earlier (U3).
+    final finalResult = result!;
     await _noteIndicatorData(
-      result.zigzag.signals.isNotEmpty,
+      finalResult.zigzag.signals.isNotEmpty,
       '$symbol $resolution',
     );
-    return result;
+    return finalResult;
   }
 
   /// "1 million sure" rule (2026-09-27, per the user's own standing rule):
@@ -5957,15 +5987,27 @@ class EngineService {
   ) async {
     for (var confirmAttempt = 1; confirmAttempt <= 2; confirmAttempt++) {
       await Future<void>.delayed(const Duration(seconds: 10));
-      final confirm = await readWorm10Signals(
+      final spy = await readSpy9RsiSignalsRaw(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[1].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 DEBUG (confirm spy_9_26) $symbol $resolution: $msg'),
+      );
+      final worm = await readWorm10OnlySignals(
         _cdp!,
         chartSymbolFor(symbol),
         customScripts[0].scriptIdPart,
-        customScripts[1].scriptIdPart,
-        onDebugError: (msg) =>
-            logger.log('WORM10 DEBUG (confirm) $symbol $resolution: $msg'),
+        onDebugError: (msg) => logger.log('WORM10 DEBUG (confirm worm_10_26) $symbol $resolution: $msg'),
       );
-      final confirmEvents = deriveWorm10Events(confirm);
+      final merged = mergeSequentialWorm10Snapshots(spy: spy, worm: worm);
+      if (merged.check == null) {
+        logger.log(
+          'WORM10 CONFIRM $symbol $resolution: read #${confirmAttempt + 1} not usable (${merged.skipReason}) - skipping this cycle.',
+          level: merged.notReady ? 'INFO' : 'WARNING',
+        );
+        return false;
+      }
+      final confirmEvents = deriveWorm10Events(merged.check!);
       final confirmLatest = confirmEvents.isEmpty ? null : confirmEvents.last;
       if (confirmLatest != first) {
         logger.log(
@@ -6049,6 +6091,123 @@ class EngineService {
   /// than the entry, bare zigzag never opens) don't block it. Cleared at the
   /// next check of the pair.
   final Map<String, Worm10Event> _voteForced = {};
+  /// Pending vote score for a vote-forced open/flip (U2a entry-strength lock).
+  final Map<String, int> _voteForcedScore = {};
+
+  AutoAllocationPlan _buildAutoAllocationPlan(
+    AutoCategory category, {
+    required double desiredInvestment,
+    required double minInvestment,
+  }) {
+    final now = DateTime.now();
+    final since = now.subtract(const Duration(days: 30));
+    final realizedByBase = <String, double>{};
+    final hasHistory = <String>{};
+    try {
+      final rows = storage.readJsonl(storage.botHistoryFile);
+      for (final row in rows) {
+        final base = (row['base'] ?? '').toString().toUpperCase();
+        if (base.isEmpty) continue;
+        final closedAt =
+            DateTime.tryParse('${row['closedAt'] ?? row['closeTime'] ?? row['at'] ?? ''}');
+        if (closedAt == null || closedAt.isBefore(since)) continue;
+        final pnl = (row['realizedProfit'] as num?)?.toDouble();
+        if (pnl == null) continue;
+        realizedByBase[base] = (realizedByBase[base] ?? 0) + pnl;
+        hasHistory.add(base);
+      }
+    } catch (_) {}
+
+    final candidates = <AutoAllocationCandidate>[];
+    for (final base in (autoManagedByCategory[category]?.loadAutoManagedBases() ?? const <String>{})) {
+      final key = '${_gridKey(base)}|${category.wireValue}';
+      final isOpen = _openEntryByPair.containsKey(key) ||
+          _appGridForKey(_gridKey(base), category) != null;
+      candidates.add(AutoAllocationCandidate(
+        key: key,
+        pair: base.toUpperCase(),
+        desiredInvestment: desiredInvestment,
+        minInvestment: minInvestment,
+        realized30dUsd: realizedByBase[base.toUpperCase()] ?? 0.0,
+        hasHistory: hasHistory.contains(base.toUpperCase()),
+        isOpenOrResting: isOpen,
+      ));
+    }
+    // Pionex-adapted (no MT5 margin pool): budget cap not mapped to MT5 150/155%;
+    // concurrency cap + priority + min-investment fit are enforced.
+    const freeBudget = 100000000.0;
+    return allocateAutoInvestments(
+      candidates: candidates,
+      freeBudgetUsdt: freeBudget,
+      committedAutoBudgetUsdt: 0.0,
+      maxConcurrent: 5,
+    );
+  }
+
+  void _writeAutoAllocationPlan(AutoAllocationPlan plan) {
+    try {
+      storage.writeJson(storage.autoVolumePlanFile, {
+        'ts': DateTime.now().toIso8601String(),
+        'results': plan.results.map((r) => r.toJson()).toList(),
+      });
+    } catch (_) {}
+  }
+
+  // U2a: frozen entry vote score per bot id (survives restarts).
+  final Map<String, int> _entryVoteScoreByBotId = {};
+  bool _entryVoteScoresLoaded = false;
+
+  void _ensureEntryVoteScoresLoaded() {
+    if (_entryVoteScoresLoaded) return;
+    _entryVoteScoresLoaded = true;
+    final raw = storage.readJsonObject(storage.entryVoteScoresFile);
+    if (raw == null) return;
+    for (final e in raw.entries) {
+      final v = e.value;
+      if (v is num) _entryVoteScoreByBotId[e.key] = v.toInt();
+    }
+  }
+
+  void _persistEntryVoteScores() {
+    storage.writeJson(storage.entryVoteScoresFile, {
+      for (final e in _entryVoteScoreByBotId.entries) e.key: e.value,
+    });
+  }
+
+  int? _entryVoteScoreForBot(String? botId, {OpenEntry? entry}) {
+    if (botId == null || botId.isEmpty) return entry?.entryVoteScore;
+    _ensureEntryVoteScoresLoaded();
+    final cached = _entryVoteScoreByBotId[botId];
+    if (cached != null) return cached;
+    final fromRecord = entrySignalStore.entryVoteScoreFor(botId);
+    if (fromRecord != null) {
+      _entryVoteScoreByBotId[botId] = fromRecord;
+      return fromRecord;
+    }
+    return entry?.entryVoteScore;
+  }
+
+  void _adoptEntryVoteScore(String botId, int score, {required String reason}) {
+    _ensureEntryVoteScoresLoaded();
+    final prev = _entryVoteScoreByBotId[botId];
+    if (prev != null) return; // adopt once
+    _entryVoteScoreByBotId[botId] = score;
+    _persistEntryVoteScores();
+    try {
+      entrySignalStore.recordEntryVoteScore(botId, score);
+    } catch (_) {}
+    logger.log('ENTRY VOTE SCORE $botId: $reason (score=$score).');
+  }
+
+  void _rememberEntryVoteScore(String? botId, int? score) {
+    if (botId == null || botId.isEmpty || score == null) return;
+    _ensureEntryVoteScoresLoaded();
+    _entryVoteScoreByBotId[botId] = score;
+    _persistEntryVoteScores();
+    try {
+      entrySignalStore.recordEntryVoteScore(botId, score);
+    } catch (_) {}
+  }
 
   /// 1H/1D/1W HYBRID VOTE (2026-11-28, ported from tradingMT5 v1.6.83, per
   /// the user: "apply 20% decision on 1h reading and 30% on 1D reading and
@@ -6123,19 +6282,43 @@ class EngineService {
     final anchor = h1.anchor;
     final latest1h = h1.latest;
 
-    Worm10Event forced(Worm10Event e, String why) {
+    Worm10Event forced(Worm10Event e, String why, {int? score}) {
       _voteForced[entryKey] = e;
+      if (score != null) {
+        _voteForcedScore[entryKey] = score;
+      } else {
+        _voteForcedScore.remove(entryKey);
+      }
       logger.log(
         'HYBRID VOTE $entryKey: $why on ${e.kind.name}@${e.time} (${vote.describe()}).',
       );
       return e;
     }
 
-    if (existing == null) return forced(anchor, 'nothing running - open ${_dirName(act)}');
+    if (existing == null) {
+      return forced(anchor, 'nothing running - open ${_dirName(act)}', score: vote.score);
+    }
     if (running != null && tradeDirectionOf(running) != act) {
+      final botId = existing?.buOrderId ?? entry?.buOrderId;
+      final entryScore = _entryVoteScoreForBot(botId, entry: entry);
+      if (entryScore == null) {
+        if (botId != null) {
+          _adoptEntryVoteScore(botId, vote.score,
+              reason: 'legacy/no stored entry score - adopted current vote once');
+        }
+      } else if (vote.score < entryScore) {
+        logger.log(
+          'HYBRID VOTE $entryKey: opposite ${_dirName(act)} blocked by entry-strength lock '
+          '(entry=$entryScore current=${vote.score}) - keep ${running.wireValue}. (${vote.describe()})',
+        );
+        _voteForced.remove(entryKey);
+        _voteForcedScore.remove(entryKey);
+        return null;
+      }
       return forced(
         anchor,
         'running ${running.wireValue} but the vote says ${_dirName(act)} - close and open ${_dirName(act)}',
+        score: vote.score,
       );
     }
     // Same side as the vote. Only a genuinely NEW same-side 1H OPEN1 swing
@@ -6177,6 +6360,16 @@ class EngineService {
     final base = _baseOf(symbol);
     final running = _appGridForKey(_gridKey(base), AutoCategory.oneHour) != null;
     final held = !running && vote.actDirection == null;
+    String reasonText = text;
+    try {
+      final dRef = htfRefStore.get(symbol, 'D');
+      final wRef = htfRefStore.get(symbol, 'W');
+      final refs = [
+        if (dRef != null) 'D boRef ${dRef.wire()}',
+        if (wRef != null) 'W boRef ${wRef.wire()}',
+      ];
+      if (refs.isNotEmpty) reasonText = '$text (${refs.join(', ')})';
+    } catch (_) {}
     // Display-only record for the GUI cards. Deliberately isolated: a
     // failure to write it must never affect the vote/trading decision.
     try {
@@ -6190,7 +6383,7 @@ class EngineService {
           threshold: HybridVote.threshold,
           blocked: vote.blocked,
           act: vote.actDirection == null ? null : _dirName(vote.actDirection!),
-          text: text,
+          text: reasonText,
         ),
       );
     } catch (_) {}
@@ -6198,7 +6391,7 @@ class EngineService {
       final data = storage.readJsonObject(storage.voteReasonsFile) ?? {};
       final had = data[base];
       if (held) {
-        data[base] = text;
+        data[base] = reasonText;
       } else {
         data.remove(base);
       }
@@ -6237,27 +6430,63 @@ class EngineService {
       );
       return (failed: true, state: null);
     }
-    final until = lastClosedBarTime(period, DateTime.now());
+    // U2c: anchor D/W to TradingView's own newest loaded bar (not UTC clock).
+    final tvLatest = check.latestBarTime;
+    final until = (tvLatest != null && tvLatest > 0)
+        ? (tvLatest - period.inSeconds)
+        : lastClosedBarTime(period, DateTime.now());
     var state = worm10StateOfCheck(check, until);
+    Worm10Check effectiveCheck = check;
     if (state == null && await requestMoreChartHistory(_cdp!)) {
-      state = worm10StateOfCheck(
-        await readWorm10Signals(
-          _cdp!,
-          chartSymbolFor(symbol),
-          customScripts[0].scriptIdPart,
-          customScripts[1].scriptIdPart,
-          onDebugError: (msg) =>
-              logger.log('WORM10 DEBUG ($label extended) $symbol: $msg'),
-        ),
-        until,
+      final spy = await readSpy9RsiSignalsRaw(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[1].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 DEBUG ($label extended spy_9_26) $symbol: $msg'),
       );
+      final worm = await readWorm10OnlySignals(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[0].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 DEBUG ($label extended worm_10_26) $symbol: $msg'),
+      );
+      final merged = mergeSequentialWorm10Snapshots(spy: spy, worm: worm);
+      if (merged.check != null) {
+        effectiveCheck = merged.check!;
+        final tvLatest2 = effectiveCheck.latestBarTime;
+        final until2 = (tvLatest2 != null && tvLatest2 > 0) ? (tvLatest2 - period.inSeconds) : until;
+        state = worm10StateOfCheck(effectiveCheck, until2);
+        if (state != null) {
+          // use until2 for ref
+        }
+      } else {
+        logger.log('HYBRID VOTE $symbol: $label extended read not usable (${merged.skipReason}).');
+      }
     }
     _htfCache[key] = (at: DateTime.now(), state: state);
+    // Persist last-good boRef (rev only on genuinely newer closed bar).
+    HigherTimeframeReference? boRef = htfRefStore.get(symbol, resolution);
+    if (state != null) {
+      final closedBarTime = (effectiveCheck.latestBarTime != null && effectiveCheck.latestBarTime! > 0)
+          ? (effectiveCheck.latestBarTime! - period.inSeconds)
+          : until;
+      try {
+        boRef = htfRefStore.update(
+          symbol: symbol,
+          resolution: resolution,
+          anchorBarTime: state.anchor.time,
+          direction: _dirName(state.direction),
+          closedBarTime: closedBarTime,
+        );
+      } catch (_) {}
+    } else if (boRef != null) {
+      logger.log('HYBRID VOTE $symbol: $label - no LL/HH on closed candles (pair blocked). keeping last-good boRef ${boRef.wire()}.');
+    }
     logger.log(
       state == null
-          ? 'HYBRID VOTE $symbol: $label - no LL/HH on closed candles (pair blocked).'
+          ? 'HYBRID VOTE $symbol: $label - no LL/HH on closed candles (pair blocked).${boRef == null ? '' : ' boRef ${boRef.wire()}'}'
           : 'HYBRID VOTE $symbol: $label ${_dirName(state.direction)} '
-              '(from ${state.anchor.kind.name}@${state.anchor.time}).',
+              '(from ${state.anchor.kind.name}@${state.anchor.time})${boRef == null ? '' : ' boRef ${boRef.wire()}'}.',
     );
     return (failed: false, state: state);
   }
@@ -6331,16 +6560,26 @@ class EngineService {
     if (entry == null || runningDirection == null) return false;
     final id = existing.buOrderId;
 
-    Future<List<Worm10Event>> reread(String label) async => deriveWorm10Events(
-      (await readWorm10Signals(
+    Future<List<Worm10Event>> reread(String label) async {
+      final spy = await readSpy9RsiSignalsRaw(
+        _cdp!,
+        chartSymbolFor(symbol),
+        customScripts[1].scriptIdPart,
+        onDebugError: (msg) => logger.log('WORM10 AUDIT ($label spy_9_26) $symbol: $msg'),
+      );
+      final worm = await readWorm10OnlySignals(
         _cdp!,
         chartSymbolFor(symbol),
         customScripts[0].scriptIdPart,
-        customScripts[1].scriptIdPart,
-        onDebugError: (msg) =>
-            logger.log('WORM10 AUDIT ($label) $symbol: $msg'),
-      )),
-    );
+        onDebugError: (msg) => logger.log('WORM10 AUDIT ($label worm_10_26) $symbol: $msg'),
+      );
+      final merged = mergeSequentialWorm10Snapshots(spy: spy, worm: worm);
+      if (merged.check == null) {
+        logger.log('WORM10 AUDIT ($label) $symbol: read not usable (${merged.skipReason}) - treating as empty.');
+        return const <Worm10Event>[];
+      }
+      return deriveWorm10Events(merged.check!);
+    }
     Worm10Event? latestOpen1(List<Worm10Event> list) {
       for (final e in list.reversed) {
         if (e.kind == Worm10EventKind.buyOpen1 ||
@@ -8069,8 +8308,11 @@ class EngineService {
     // A 1H/1D/1W vote action (see [_hybridVoteAction]): the vote already
     // decided on the current state, so the 1H-only guards (same opening
     // event, newer than the entry, a bare zigzag never opens) don't apply.
+    int? voteEntryScore;
     if (confirmedEvent != null && _voteForced[entryKey] == confirmedEvent) {
+      voteEntryScore = _voteForcedScore[entryKey];
       _voteForced.remove(entryKey);
+      _voteForcedScore.remove(entryKey);
       fromAudit = true;
       bypassFreshSignalGate = true;
     }
@@ -9359,6 +9601,7 @@ class EngineService {
         entryPrice: trigger,
         investment: investment,
         openEventType: confirmedEvent.kind,
+        entryVoteScore: voteEntryScore,
       );
       return;
     }
@@ -9431,6 +9674,18 @@ class EngineService {
     var triedNaturalFallback = false;
 
     for (var attempt = 1; attempt <= maxShrinkRetries + 1; attempt++) {
+      // U5 (Pionex-adapted): priority/cap gate for auto opens. Recomputed at open time.
+      if (!bypassFreshSignalGate && (autoManagedByCategory[category]?.isAutoManaged(base) ?? false)) {
+        final plan = _buildAutoAllocationPlan(category, desiredInvestment: investment, minInvestment: 1.0);
+        final myKey = '$key|${category.wireValue}';
+        final me = plan.results.where((r) => r.key == myKey).toList();
+        _writeAutoAllocationPlan(plan);
+        if (me.isNotEmpty && !me.first.fits) {
+          _lastCreateSkipReason = 'AUTO VOLUME: waiting - ${me.first.reason}';
+          logger.log('AUTO VOLUME $symbol: waiting - ${me.first.reason}');
+          return;
+        }
+      }
       // Diagnostic only (2026-09-14, per an external review of the
       // BOT_INTERNAL_ERROR investigation): "record HTTP status code,
       // response headers, request duration... free USDT before create...
@@ -9491,7 +9746,9 @@ class EngineService {
           investment: investment,
           buOrderId: newBuOrderId,
           openEventType: confirmedEvent.kind,
+          entryVoteScore: voteEntryScore,
         );
+        _rememberEntryVoteScore(newBuOrderId, voteEntryScore);
         if (openedWithoutStartPosition) _markOpenedWithoutStart(newBuOrderId);
         // Entry-signal record (2026-09-26, per the user: "the record should
         // be one out of those 60 entries") - `zone`/`value` stay
@@ -9508,6 +9765,7 @@ class EngineService {
           type: confirmedEvent.kind.name,
           zone: null,
           value: null,
+          entryVoteScore: voteEntryScore,
         );
         // Only removed now that Pionex has actually accepted a real
         // createFuturesGrid call using this amount - see the matching

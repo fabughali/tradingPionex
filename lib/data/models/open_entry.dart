@@ -2,9 +2,9 @@ import '../technique/worm10_decision.dart';
 import 'grid_bot.dart';
 
 /// What a pair's currently-open (or just-confirmed, in dry-run) position was
-/// entered on — records the direction/time/price to detect the opposite-
+/// entered on - records the direction/time/price to detect the opposite-
 /// signal close later, plus which exact bot id it targets (the same-id close
-/// guard, PRD §10 rule 4). In-memory only; resets on engine restart (fully
+/// guard, PRD rule 4). In-memory only; resets on engine restart (fully
 /// re-derivable from Pionex + brain/trades.jsonl, same as the original).
 class OpenEntry {
   const OpenEntry({
@@ -15,6 +15,7 @@ class OpenEntry {
     this.buOrderId,
     this.openEventType,
     this.openEventTime,
+    this.entryVoteScore,
   });
 
   final GridDirection direction;
@@ -25,36 +26,45 @@ class OpenEntry {
 
   /// Worm10 Hybrid Decision technique (2026-10-25) - which exact event
   /// type opened this trade, alongside [entryTime] for its bar time.
-  /// Needed because two DIFFERENT event types can legitimately share the
-  /// same bar time (e.g. an LL and a zigzag BUY run both starting on the
-  /// same bar) - `entryTime` alone can't uniquely identify "the exact
-  /// event that opened this trade" the way the spec's "a recycle or flip
-  /// is ignored if it's the same event that opened the current trade"
-  /// rule needs. Null for any entry not opened by this technique (an
-  /// adopted bot, or one opened before this field existed) - treated as
-  /// "never matches," same as any other unset identity check.
   final Worm10EventKind? openEventType;
 
-  /// The bar time of [openEventType] when the retroactive audit has corrected
-  /// the record; [entryTime] stays the trade's real start. Null means the event
-  /// is the one at [entryTime].
+  /// The 1H bar time of the event that opened this bot.
   final int? openEventTime;
 
-  /// Whether [event] is the exact event recorded as having opened this trade.
+  /// 1H/1D/1W Hybrid vote score (0..100) that opened this bot. Frozen for the
+  /// bot's whole life (U2a). An opposite vote closes the bot only when the
+  /// current opposite score is >= this entry score. Null for legacy/adopted
+  /// entries until adopted once from the current vote.
+  final int? entryVoteScore;
+
+  /// True when this entry represents a bot adopted at startup (not opened by
+  /// the engine this session).
+  bool get adopted => buOrderId != null && openEventType == null;
+
+  /// True when [event] is the very same OPEN1 swing that opened this bot.
   bool openedBy(Worm10Event event) =>
-      openEventType == event.kind && (openEventTime ?? entryTime) == event.time;
+      openEventType != null &&
+      event.kind == openEventType &&
+      event.time == (openEventTime ?? entryTime);
 
   OpenEntry copyWith({
+    GridDirection? direction,
+    int? entryTime,
+    double? entryPrice,
+    double? investment,
     String? buOrderId,
     Worm10EventKind? openEventType,
     int? openEventTime,
-  }) => OpenEntry(
-    direction: direction,
-    entryTime: entryTime,
-    entryPrice: entryPrice,
-    investment: investment,
-    buOrderId: buOrderId ?? this.buOrderId,
-    openEventType: openEventType ?? this.openEventType,
-    openEventTime: openEventTime ?? this.openEventTime,
-  );
+    int? entryVoteScore,
+  }) =>
+      OpenEntry(
+        direction: direction ?? this.direction,
+        entryTime: entryTime ?? this.entryTime,
+        entryPrice: entryPrice ?? this.entryPrice,
+        investment: investment ?? this.investment,
+        buOrderId: buOrderId ?? this.buOrderId,
+        openEventType: openEventType ?? this.openEventType,
+        openEventTime: openEventTime ?? this.openEventTime,
+        entryVoteScore: entryVoteScore ?? this.entryVoteScore,
+      );
 }

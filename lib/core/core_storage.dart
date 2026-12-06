@@ -146,6 +146,17 @@ class CoreStorage {
   /// fresh entry (this file only ever holds currently-open bots - a closed
   /// bot's record moves into `bot-history.jsonl` and is removed from here).
   String get entrySignalsFile => p.join(logsDir, 'entry-signals.json');
+
+  /// U2a: frozen 1H/1D/1W entry vote score per bot id (buOrderId) used for the
+  /// opposite-close entry-strength lock. Survives restarts.
+  String get entryVoteScoresFile => p.join(logsDir, 'entry-vote-scores.json');
+
+  /// U2c: last-good D/W boRef anchored to TradingView closed bars.
+  String get higherTimeframeReferenceFile =>
+      p.join(logsDir, 'higher-timeframe-reference.json');
+
+  /// U5: preview plan for waiting AUTO bots (Pionex-adapted priority allocator).
+  String get autoVolumePlanFile => p.join(logsDir, 'auto-volume-plan.json');
   String get pendingCreateFile => p.join(logsDir, 'pending-create.json');
   String get heartbeatFile => p.join(logsDir, 'heartbeat');
   String get statusFile => p.join(logsDir, 'status.json');

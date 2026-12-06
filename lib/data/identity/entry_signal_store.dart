@@ -1,17 +1,7 @@
 import '../../core/core_storage.dart';
 
 /// Which worm_9_26 signal type applied at a single moment - open or close -
-/// for one bot instance. [type] is one of 'HH'/'LL'/'BUY'/'SELL' (see
-/// `readWormSignals`'s doc). [zone]/[value] are legacy only (2026-09-29):
-/// the RSI-zone concept they used to record no longer exists, so they're
-/// always null for a moment built from a current signal - kept nullable
-/// only so records written before this change still deserialize and
-/// display correctly. [at] is TradingView's own bar open time (2026-09-26,
-/// per the user: "time stamp for signals should be according to trading
-/// view timing not according to my laptop") - NOT the wall-clock moment the
-/// engine happened to process it, which can lag the real signal by
-/// anywhere from a few seconds to (for a Stop Loss Lock reversal check,
-/// which only runs every 3 minutes) several minutes.
+/// for one bot instance.
 class EntrySignalMoment {
   const EntrySignalMoment({
     required this.at,
@@ -41,40 +31,31 @@ class EntrySignalMoment {
   };
 }
 
-/// One bot instance's entry-signal record (2026-09-26, per the user: "the
-/// record should be one out of those 60 entries" - identifies exactly
-/// which of the 60-row table's entries opened it, and, once known, which
-/// one closed it).
+/// One bot instance's entry-signal record.
 class EntrySignalRecord {
   const EntrySignalRecord({
     required this.base,
     required this.direction,
     required this.open,
+    this.entryVoteScore,
     this.update,
     this.close,
   });
 
   final String base;
-
-  /// 'long'/'short' - the bot's own trend, same convention as
-  /// `GridDirection.wireValue`.
+  /// 'long'/'short' - the bot's own trend.
   final String direction;
   final EntrySignalMoment open;
-
-  /// The latest same-direction signal while the bot runs (tradingMT5's
-  /// "Update"): a genuinely newer bar than the opening one.
+  /// U2a: frozen 1H/1D/1W vote score at open (opposite close needs >= this).
+  final int? entryVoteScore;
   final EntrySignalMoment? update;
-
-  /// Only ever set for a genuine opposite-signal auto-close - every other
-  /// close reason (real Pionex TP/SL, liquidation, manual cancel, the
-  /// never-filled safety cancel) isn't signal-driven, so there is no
-  /// "stop signal" to record.
   final EntrySignalMoment? close;
 
   EntrySignalRecord withClose(EntrySignalMoment close) => EntrySignalRecord(
     base: base,
     direction: direction,
     open: open,
+    entryVoteScore: entryVoteScore,
     update: update,
     close: close,
   );
@@ -83,6 +64,16 @@ class EntrySignalRecord {
     base: base,
     direction: direction,
     open: open,
+    entryVoteScore: entryVoteScore,
+    update: update,
+    close: close,
+  );
+
+  EntrySignalRecord withEntryVoteScore(int? score) => EntrySignalRecord(
+    base: base,
+    direction: direction,
+    open: open,
+    entryVoteScore: score,
     update: update,
     close: close,
   );
@@ -94,6 +85,7 @@ class EntrySignalRecord {
         open: EntrySignalMoment.fromJson(
           (json['open'] as Map).cast<String, dynamic>(),
         ),
+        entryVoteScore: (json['entryVoteScore'] as num?)?.toInt(),
         update: json['update'] == null
             ? null
             : EntrySignalMoment.fromJson(
@@ -110,23 +102,13 @@ class EntrySignalRecord {
     'base': base,
     'direction': direction,
     'open': open.toJson(),
+    if (entryVoteScore != null) 'entryVoteScore': entryVoteScore,
     if (update != null) 'update': update!.toJson(),
     if (close != null) 'close': close!.toJson(),
   };
 }
 
-/// Per-buOrderId entry-signal store, persisted so it survives an engine
-/// restart (unlike `_openEntryByPair`, which is in-memory only) - a bot can
-/// easily still be running hours or days after the engine that opened it
-/// last restarted. Keyed by buOrderId; a recycled bot gets a fresh key
-/// (fresh buOrderId), so nothing needs resetting on recycle.
-///
-/// Lifecycle: [recordOpen] the moment a bot is confirmed created (real
-/// signal on hand); [recordClose] the moment a genuine opposite-signal
-/// close fires (real signal on hand again); [forget] once the closed
-/// record has been copied into the matching `BotHistoryEntry` - this store
-/// only ever holds currently-open bots, never a permanent archive (that's
-/// `bot-history.jsonl`'s job).
+/// Per-buOrderId entry-signal store.
 class EntrySignalStore {
   EntrySignalStore(this._storage) {
     load();
@@ -143,8 +125,7 @@ class EntrySignalStore {
       try {
         _byBotId[id] = EntrySignalRecord.fromJson(value.cast<String, dynamic>());
       } catch (_) {
-        // Malformed entry for this one id - skip it, never let one bad
-        // record take down the whole store.
+        // skip malformed
       }
     });
   }
@@ -159,6 +140,15 @@ class EntrySignalStore {
   EntrySignalRecord? recordFor(String? buOrderId) =>
       buOrderId == null ? null : _byBotId[buOrderId];
 
+  int? entryVoteScoreFor(String? buOrderId) => recordFor(buOrderId)?.entryVoteScore;
+
+  void recordEntryVoteScore(String buOrderId, int score) {
+    final existing = _byBotId[buOrderId];
+    if (existing == null || existing.entryVoteScore == score) return;
+    _byBotId[buOrderId] = existing.withEntryVoteScore(score);
+    _persist();
+  }
+
   void recordOpen(
     String buOrderId, {
     required String base,
@@ -167,11 +157,16 @@ class EntrySignalStore {
     required String type,
     String? zone,
     double? value,
+    int? entryVoteScore,
   }) {
+    final existing = _byBotId[buOrderId];
     _byBotId[buOrderId] = EntrySignalRecord(
       base: base,
       direction: direction,
       open: EntrySignalMoment(at: at, type: type, zone: zone, value: value),
+      entryVoteScore: entryVoteScore ?? existing?.entryVoteScore,
+      update: existing?.update,
+      close: existing?.close,
     );
     _persist();
   }

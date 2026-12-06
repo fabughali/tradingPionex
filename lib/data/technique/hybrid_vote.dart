@@ -145,4 +145,9 @@ class HybridVote {
             : 'act ${n(actDirection)}';
     return '1H ${n(h1)} / 1D ${n(d1)} / 1W ${n(w1)} = ${h1 == null ? 0 : score}% ${n(h1)} -> $verdict';
   }
+
+  /// U2a: opposite vote closes a running bot only when currentScore >= entryScore.
+  static bool oppositeCloseAllowed({required int currentScore, required int entryScore}) {
+    return currentScore >= entryScore;
+  }
 }
