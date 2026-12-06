@@ -173,15 +173,31 @@ class GridBot {
   String get tickerSymbol =>
       '${base.toUpperCase().replaceAll(RegExp(r'\.PERP$', caseSensitive: false), '')}${quote.toUpperCase()}';
 
-  /// Pionex's own real take-profit trigger, when set - `null` if
-  /// [stopProfitEnabled] is false (no fallback to the grid's own top/
-  /// bottom range: showing a number here that ISN'T Pionex's real TP is
-  /// exactly the confusion this was fixed to remove).
-  double? get takeProfitPrice => stopProfitEnabled ? realTakeProfitPrice : null;
+  /// Pionex's own real take-profit PRICE, when Pionex reports one.
+  /// [stopProfitEnabled] is NOT used as the gate: it never flips to true
+  /// through `updateTriggerProfitLoss` even though the value genuinely
+  /// persists and is active in Pionex's own app (see PionexClient's doc
+  /// comment) - gating on it made every card TP read blank while Pionex
+  /// showed TP set. Presence of a positive price-typed value is the
+  /// truth; ratio/amount-typed TPs are not prices and stay null here
+  /// (the gear-menu editor shows those raw). No fallback to the grid's
+  /// own top/bottom range.
+  double? get takeProfitPrice {
+    final v = realTakeProfitPrice;
+    if (v == null || v <= 0) return null;
+    final t = profitStopType;
+    return (t == null || t == 'price' || t == 'price_limit') ? v : null;
+  }
 
-  /// Pionex's own real stop-loss trigger, when set - `null` if
-  /// [stopLossEnabled] is false. See [takeProfitPrice].
-  double? get stopLossPrice => stopLossEnabled ? realStopLossPrice : null;
+  /// Pionex's own real stop-loss PRICE, when Pionex reports one. See
+  /// [takeProfitPrice] - same stale-flag reason, same price-type rule
+  /// (a `profit_amount` $-lock is not a price and stays null here).
+  double? get stopLossPrice {
+    final v = realStopLossPrice;
+    if (v == null || v <= 0) return null;
+    final t = lossStopType;
+    return (t == null || t == 'price' || t == 'price_limit') ? v : null;
+  }
 
   /// How long this bot has been open, as of now. Null if [startTime] is
   /// unknown.
@@ -283,6 +299,18 @@ class GridBot {
     startTime: startTime,
     endTime: endTime,
     widenApplied: widenApplied ?? this.widenApplied,
+    // TP/SL fields forwarded (bug fix, 2026-12-06): these were silently
+    // reset to false/null by every copyWith - and the GUI maps every bot
+    // through copyWith(currentPrice: ...) - so TP/SL always read blank
+    // on cards even when Pionex had them set.
+    stopProfitEnabled: stopProfitEnabled,
+    stopLossEnabled: stopLossEnabled,
+    realTakeProfitPrice: realTakeProfitPrice,
+    realStopLossPrice: realStopLossPrice,
+    profitStopType: profitStopType,
+    profitStopRaw: profitStopRaw,
+    lossStopType: lossStopType,
+    lossStopRaw: lossStopRaw,
   );
 
   factory GridBot.fromPionexOrder(
