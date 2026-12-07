@@ -1,7 +1,7 @@
-﻿import '../../core/core_storage.dart';
+import '../../core/core_storage.dart';
 
 /// Per-buOrderId state for Stop Loss Lock (rewritten 2026-11-09, per the
-/// user - see sll_rules.dart). Persisted so an engine restart never
+/// user - see `sll_rules.dart`). Persisted so an engine restart never
 /// re-clears an SL that SLL already locked, and never loosens a lock.
 ///
 /// - [started]: the bot's start-of-trade TP/SL was set once (TP at the
@@ -22,7 +22,7 @@ class StopLossLockStateStore {
   final Map<String, double> _owedByBotId = {};
 
   /// When SL was last cleared for a top-up (per the user, 2026-11-15): the
-  ///  lock waits [sllLockPauseAfterTopUp] after this, then starts fresh.
+  /// $50 lock waits [sllLockPauseAfterTopUp] after this, then starts fresh.
   final Map<String, DateTime> _topUpAtByBotId = {};
 
   /// Manual-only SLL recycle (2026-12-06): when a top-up set the 50% P&L
@@ -48,13 +48,13 @@ class StopLossLockStateStore {
       if (usd is num) _lockedUsdByBotId[id] = usd.toDouble();
       final owed = value['owed'];
       if (owed is num && owed > 0) _owedByBotId[id] = owed.toDouble();
-      final at = DateTime.tryParse('');
+      final at = DateTime.tryParse('${value['topUpAt']}');
       if (at != null) _topUpAtByBotId[id] = at;
-      final recycleAt = DateTime.tryParse('');
+      final recycleAt = DateTime.tryParse('${value['recycleArmedAt']}');
       if (recycleAt != null) _recycleArmedAtByBotId[id] = recycleAt;
       final snap = value['recycleSnapshot'];
       if (snap is Map) {
-        _recycleSnapshotByBotId[id] = snap.map((k, v) => MapEntry('', v));
+        _recycleSnapshotByBotId[id] = snap.map((k, v) => MapEntry('$k', v));
       }
     });
   }
@@ -109,12 +109,14 @@ class StopLossLockStateStore {
     _persist();
   }
 
-  DateTime? recycleArmedAt(String buOrderId) => _recycleArmedAtByBotId[buOrderId];
+  DateTime? recycleArmedAt(String buOrderId) =>
+      _recycleArmedAtByBotId[buOrderId];
 
   Map<String, dynamic>? recycleSnapshot(String buOrderId) =>
       _recycleSnapshotByBotId[buOrderId];
 
-  bool isRecycleArmed(String buOrderId) => _recycleArmedAtByBotId.containsKey(buOrderId);
+  bool isRecycleArmed(String buOrderId) =>
+      _recycleArmedAtByBotId.containsKey(buOrderId);
 
   Set<String> recycleArmedIds() => _recycleArmedAtByBotId.keys.toSet();
 
@@ -156,7 +158,8 @@ class StopLossLockStateStore {
   }
 
   void forget(String buOrderId) {
-    final removed = _startedIds.remove(buOrderId) |
+    final removed =
+        _startedIds.remove(buOrderId) |
         (_lockedUsdByBotId.remove(buOrderId) != null) |
         (_owedByBotId.remove(buOrderId) != null) |
         (_topUpAtByBotId.remove(buOrderId) != null) |

@@ -14,7 +14,7 @@ class SllRecycleDisabledStore {
     try {
       final ids = _storage
           .readJsonArrayStrict(_storage.sllRecycleDisabledFile)
-          .map((e) => '')
+          .map((e) => '$e')
           .where((e) => e.isNotEmpty)
           .toSet();
       _lastGood = ids;

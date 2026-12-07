@@ -59,13 +59,13 @@ import '../tradingview/popups.dart';
 import '../tradingview/tv_sync.dart';
 import '../tradingview/watchlist_reader.dart';
 
-/// The app brain â€” the sole trading-decision authority (PRD Â§1/Â§10 rule 1).
+/// The app brain — the sole trading-decision authority (PRD §1/§10 rule 1).
 /// Ported from bot-grid.js's 5s mainLoop, faithfully reproducing every
 /// user-confirmed rule: candle gate anchored to the chart's own bar time,
 /// re-entrancy guard + 600s watchdog, sleep/awake health-recovery checkups,
 /// the indicator load retry ladder, funds/selection scoping, the same-id
 /// close guard, auto-reserve 2-step, and the liquidation-avoidance shrink
-/// retry. Meant to run as its own long-lived process (see bin/engine.dart) â€”
+/// retry. Meant to run as its own long-lived process (see bin/engine.dart) —
 /// the GUI never embeds this class; it only reads the status/log/state
 /// files it writes and toggles the PAUSE/STOP/CHECKNOW control files,
 /// exactly like the original engine + its opencode helper scripts
@@ -222,7 +222,7 @@ class EngineService {
   /// remove any old technique from code and from prd") - entry-key
   /// ("$key|${category.wireValue}") -> the latest event that passed the
   /// 3-read "1 million sure" check, held until its bar time + 2 candle
-  /// periods: its own candle's close plus one more full candle (Â§5 of the
+  /// periods: its own candle's close plus one more full candle (§5 of the
   /// user's spec). Replaces the old worm_9_26-era fresh-entry-signal-wait
   /// entirely, not alongside it - see [_confirmedWorm10Event]. Persisted to
   /// `worm10-gate.json` (see [_persistWorm10Pending]/
@@ -472,7 +472,7 @@ class EngineService {
   /// theoretical "sweep completed cleanly" moment.
   Timer? _pnlSettlementTimer;
 
-  /// Auto TP/SL ratchet sweep â€” runs on the SAME poll cadence as every
+  /// Auto TP/SL ratchet sweep — runs on the SAME poll cadence as every
   /// other timer in this file ([AppConfig.pollIntervalSec], not a bespoke
   /// interval this app has no other concept of), checking every
   /// currently-running app-initiated bot's floating P&L (in USDT) against
@@ -480,7 +480,7 @@ class EngineService {
   /// dollar ladder - see `tp_sl_ladder.dart`) and ratcheting its stop-loss
   /// tighter (never looser) as milestones are crossed; also applies the
   /// baseline (TP at the grid's own top/bottom edge, SL at -50%) to any
-  /// app-initiated bot that doesn't have it yet â€” covers both a
+  /// app-initiated bot that doesn't have it yet — covers both a
   /// freshly-created bot and one that was already running before this
   /// feature existed. No grace period for the dollar ladder itself (see
   /// `_checkTpSlRatchet`'s doc) - polling this fast is harmless regardless,
@@ -488,7 +488,7 @@ class EngineService {
   /// hasn't changed is a no-op.
   Timer? _tpSlRatchetTimer;
 
-  /// "Stop Loss Lock" sweep (2026-09-22, per the user's exact spec) â€” an
+  /// "Stop Loss Lock" sweep (2026-09-22, per the user's exact spec) — an
   /// independent, fixed 3-minute timer (NOT tied to any [AutoCategory]'s
   /// own candle period, per the user: "engine will check every 3 minutes"
   /// regardless of whether the tagged pair is on 3m/5m/15m/1H/1D), checking
@@ -1634,12 +1634,12 @@ class EngineService {
       _activeGridsById.values.any((b) => b.pairKey == pairKey);
 
   /// The candle-gate reference symbol decides whether the ENTIRE cycle runs
-  /// a full checkup this tick â€” so a single chronically-broken symbol stuck
+  /// a full checkup this tick — so a single chronically-broken symbol stuck
   /// at the front of the Red List (e.g. an invalid/delisted ticker that will
   /// never resolve on TradingView, not a transient load hiccup) must never
   /// be allowed to freeze every other pair forever. Picks the first Red List
   /// symbol that hasn't racked up too many consecutive indicator-load
-  /// failures, falling through to the next one instead â€” the Red List
+  /// failures, falling through to the next one instead — the Red List
   /// itself is never touched here, only your own edits in TradingView can
   /// change it; this just stops trusting a specific entry as the gatekeeper.
   static const _referenceFailureThreshold = 3;
@@ -3263,7 +3263,7 @@ class EngineService {
       // action, as a "legitimate recycle/reopen". That carve-out is exactly
       // what caused a live incident (multiple bases sat stale for hours
       // behind an unrelated bug, then all reopened at once, unattended, the
-      // moment that bug was fixed - see Â§20 in the PRD). Mandatory now, no
+      // moment that bug was fixed - see §20 in the PRD). Mandatory now, no
       // exceptions: a grid is ONLY ever created by an explicit Start click
       // (Next Trade table, or Controls' Check-then-Start) - never by this
       // sweep on its own, auto-managed list or not.
@@ -4857,7 +4857,7 @@ class EngineService {
   /// "Ignite" (2026-09-15, per the user): the thunder icon on a waiting
   /// pair - opens it right now on the current Worm10 confirmed event
   /// (still gated by `_confirmedWorm10Event`'s closed-candle rule, per the
-  /// user's Worm10 spec Â§8 - a bare zigzag is allowed to open here, unlike
+  /// user's Worm10 spec §8 - a bare zigzag is allowed to open here, unlike
   /// a normal open). Goes through the exact same `_manageGridPair` open path every other
   /// real open uses - per the user, once opened it's a completely normal
   /// auto-managed bot, no special tracking or different close behavior.
@@ -5416,7 +5416,7 @@ class EngineService {
         level: 'CRITICAL',
       );
       _writeStatus(
-        message: 'TradingView not open â€” open it, then this reconnects by itself',
+        message: 'TradingView not open — open it, then this reconnects by itself',
         busy: false,
       );
       return null;
@@ -6026,7 +6026,7 @@ class EngineService {
     return true;
   }
 
-  /// The Worm10 decision gate (Â§5 of the user's spec). Returns the event to
+  /// The Worm10 decision gate (§5 of the user's spec). Returns the event to
   /// act on now, or null. Never re-delivers an older event while a newer one
   /// is pending: it only ever answers with the chart's latest event.
   ///
@@ -6526,8 +6526,8 @@ class EngineService {
     _clearWorm10AuditCache('Hourly pre-candle audit');
   }
 
-  /// The retroactive audit (Â§9 of the user's spec): replays the chart's events
-  /// through the Â§4 decision table, and closes and reopens a running bot the
+  /// The retroactive audit (§9 of the user's spec): replays the chart's events
+  /// through the §4 decision table, and closes and reopens a running bot the
   /// replay says is on the wrong side. Runs once per bot until re-armed (engine
   /// start, hourly, internet recovery). Returns true if it closed the bot.
   ///
@@ -6889,7 +6889,7 @@ class EngineService {
           // below was building "GALA.PERPUSDT", a symbol RiskGate never
           // had an entry for, silently missing the real "GALAUSDT" key
           // forever - the exact same class of leak as the two already
-          // documented and "never regress this" flagged (Â§18 item 20),
+          // documented and "never regress this" flagged (§18 item 20),
           // just via a symbol-format mismatch instead of a missing call.
           // Three OTHER places in this codebase already strip this same
           // suffix (line ~482's _normalizeBase, ~2769, and
@@ -7351,7 +7351,7 @@ class EngineService {
       // zero the moment this deploy runs - not a decrement/increment bug,
       // a one-time key-format migration. Rebuilt here, once, straight from
       // the real, just-refreshed Pionex snapshot (source of truth per PRD
-      // Â§10 rule 13) rather than trying to guess-migrate the old keys,
+      // §10 rule 13) rather than trying to guess-migrate the old keys,
       // which had no category information to migrate FROM in the first
       // place. Runs exactly once per process lifetime - after this,
       // RiskGate's own openPosition/closePosition calls stay correctly
@@ -7659,6 +7659,12 @@ class EngineService {
         // Recycle-armed: keep the existing recycle 50% SL/window.
         if (!stopLossLockState.isRecycleArmed(id)) {
           stopLossLockState.markSlClearedForTopUp(id, DateTime.now());
+        } else {
+          // Refresh the pause anchor but keep recycle armed/snapshot.
+          final snap = stopLossLockState.recycleSnapshot(id);
+          if (snap != null) {
+            stopLossLockState.markRecycleArmed(id, DateTime.now(), snap);
+          }
         }
         _sllPendingTopUp[id] = (
           expectedActual: (bot.actualInvestment ?? 0) + owed,
@@ -7708,6 +7714,8 @@ class EngineService {
         extraMargin: bot.extraMargin ?? 0,
       );
       if (x > 0 && price != null) {
+        // Manual-only recycle (2026-12-06): only when SLL is on (we're here)
+        // and recycle toggle is on (absence = on).
         final recycleOn = !bot.appInitiated && !sllRecycleDisabled.isDisabled(id);
         await _sllTopUp(bot, x, price, pct, recycleOn: recycleOn);
         return; // re-read fresh numbers on the next pass
@@ -7724,7 +7732,7 @@ class EngineService {
         DateTime.now().difference(lastTopUp) < sllLockPauseAfterTopUp) {
       return;
     }
-    // Manual-only recycle (2026-12-06, Scenario 1): after the 30-min window,
+    // Manual-only recycle (2026-12-06, Scenario 1): after 30-min window,
     // if recycle 50% P&L-percentage SL was set and not hit: keep 50% ratio SL
     // when P&L < $50; when P&L >= $50 set normal $30 lock.
     if (stopLossLockState.isRecycleArmed(id)) {
@@ -7735,7 +7743,6 @@ class EngineService {
         );
         return;
       }
-      // P&L >= $50: fall through to normal $ lock and clear recycle arm.
       stopLossLockState.clearRecycleArmed(id);
     }
     final stored = stopLossLockState.lockedUsd(id);
@@ -7787,96 +7794,6 @@ class EngineService {
     return known == null ? null : totalOf(known);
   }
 
-  Future<void> _handleRecycleReopens(Set<String> activeIds) async {
-    for (final id in stopLossLockState.recycleArmedIds()) {
-      if (activeIds.contains(id)) continue;
-      if (sllRecycleDisabled.isDisabled(id)) continue;
-      final snap = stopLossLockState.recycleSnapshot(id);
-      if (snap == null) { stopLossLockState.clearRecycleArmed(id); continue; }
-      if ((snap['direction'] ?? '').toString().isEmpty) { stopLossLockState.clearRecycleArmed(id); continue; }
-      Map<String, dynamic>? raw;
-      try { raw = await pionex.getBotOrderByBuOrderId(id); } catch (e) {
-        logger.log('SLL RECYCLE ' + id + ': could not read closed bot: ' + e.toString(), level: 'ERROR');
-        continue;
-      }
-      if (raw == null) continue;
-      final data = (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
-      final status = (raw['status'] ?? data['status'] ?? '').toString().toLowerCase();
-      if (status == 'running' || status == 'active') continue;
-      final closeReason = (raw['closeReason'] ?? raw['cancelReason'] ?? data['closeReason'] ?? data['cancelReason'] ?? raw['reason'] ?? data['reason'] ?? '').toString().toLowerCase();
-      final lossType = (raw['lossStopType'] ?? data['lossStopType'] ?? '').toString().toLowerCase();
-      final lossStop = (raw['lossStop'] ?? data['lossStop'] ?? '').toString();
-      final looksStopLoss = closeReason.contains('stop') || closeReason.contains('loss') || closeReason.contains('trigger') || (lossType == 'profit_ratio' && (lossStop == '0.5' || lossStop == '0.50'));
-      final looksManual = closeReason.contains('manual') || closeReason.contains('user') || closeReason.contains('cancel_by_user');
-      if (!looksStopLoss || looksManual) {
-        logger.log('SLL RECYCLE ' + id + ': armed bot closed but not by recycle 50% SL (reason="' + closeReason + '") - no reopen.');
-        stopLossLockState.clearRecycleArmed(id);
-        continue;
-      }
-      stopLossLockState.clearRecycleArmed(id);
-      await _reopenManualRecycleTrade(id, snap, raw);
-    }
-  }
-
-  Future<void> _reopenManualRecycleTrade(String oldId, Map<String, dynamic> snap, Map<String, dynamic> raw) async {
-    final data = (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
-    final base = (snap['base'] ?? data['base'] ?? '').toString().toUpperCase().replaceAll(RegExp(r'\.PERP
-    if (base.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
-      logger.log('SLL RECYCLE ' + oldId + ': missing snapshot params - cannot reopen.', level: 'ERROR');
-      return;
-    }
-    final symbol = base + '_' + quote + '_PERP';
-    var investment = startInvestment < 1 ? 1.0 : startInvestment;
-    for (var attempt = 0; attempt < 100000; attempt++) {
-      try {
-        final price = await pionex.getTickerPrice(symbol) ?? (dir == 'long' ? bottom : top);
-        final result = await pionex.createFuturesGrid(
-          base: base,
-          quote: quote,
-          buOrderData: {
-            'symbol': symbol,
-            'trend': dir,
-            'leverage': leverage,
-            'gridNum': gridNum,
-            'priceUpper': top.toString(),
-            'priceLower': bottom.toString(),
-            'quoteInvestment': investment.toStringAsFixed(2),
-            'triggerPrice': price.toString(),
-            'triggerDirection': 'none',
-            'stopLossRatio': '',
-            'takeProfitRatio': '',
-            'autoTrailing': false,
-            'useAiParams': false,
-          },
-        );
-        final newId = (result['buOrderId'] ?? (result['buOrderData'] as Map?)?['buOrderId'])?.toString();
-        logger.log('SLL RECYCLE ' + oldId + ': reopened ' + base + ' ' + dir + ' investment=$' + investment.toStringAsFixed(2) + ' newId=' + (newId ?? ''));
-        if (newId != null && newId.isNotEmpty) {
-          try { sllDisabled.setDisabled(newId, false); } catch (_) {}
-          try { sllRecycleDisabled.setDisabled(newId, false); } catch (_) {}
-          stopLossLockState.forget(newId);
-        }
-        return;
-      } catch (e) {
-        logger.log('SLL RECYCLE ' + oldId + ': reopen attempt investment=$' + investment.toStringAsFixed(2) + ' failed: ' + e.toString(), level: 'ERROR');
-        investment += 1;
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-    }
-  }
-
-  Map<String, dynamic> _sllRecycleSnapshot(GridBot bot) => {
-        'base': bot.base,
-        'quote': bot.quote,
-        'direction': bot.trend?.name,
-        'leverage': bot.leverage,
-        'gridNum': null,
-        'top': bot.top,
-        'bottom': bot.bottom,
-        'investment': bot.actualInvestment,
-        'buOrderId': bot.buOrderId,
-      };
-
   /// Moves [x] USDT from this bot's extra margin into its investment:
   /// reduceMargin (to free balance), then invest_in. If the invest step
   /// fails, the money is put back as margin.
@@ -7967,10 +7884,312 @@ class EngineService {
       at: DateTime.now(),
     );
     logger.log(
-      'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% >= 300% - moved '
+      'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% >= ${sllTopUpPnlPercent.toStringAsFixed(0)}% - moved '
       '\$${amount.toStringAsFixed(2)} from extra margin to investment '
       '(\$${actual.toStringAsFixed(2)} -> \$${(actual + amount).toStringAsFixed(2)}).',
     );
+  }
+
+  Future<void> _handleRecycleReopens(Set<String> activeIds) async {
+    for (final id in stopLossLockState.recycleArmedIds()) {
+      if (activeIds.contains(id)) continue;
+      if (sllDisabled.isDisabled(id) || sllRecycleDisabled.isDisabled(id)) {
+        stopLossLockState.clearRecycleArmed(id);
+        continue;
+      }
+      final snap = stopLossLockState.recycleSnapshot(id);
+      if (snap == null) {
+        stopLossLockState.clearRecycleArmed(id);
+        continue;
+      }
+      if ((snap['direction'] ?? '').toString().isEmpty) {
+        stopLossLockState.clearRecycleArmed(id);
+        continue;
+      }
+      Map<String, dynamic>? raw;
+      try {
+        raw = await pionex.getBotOrderByBuOrderId(id);
+      } catch (e) {
+        logger.log(
+          'SLL RECYCLE $id: could not read closed bot: $e',
+          level: 'ERROR',
+        );
+        continue;
+      }
+      if (raw == null) continue; // transient/not found
+      final data =
+          (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
+      final status = (raw['status'] ?? data['status'] ?? '')
+          .toString()
+          .toLowerCase();
+      if (status == 'running' || status == 'active') continue;
+      // Scenario 2: reopen only when closed by the 50% P&L ratio SL we set.
+      final closeReason =
+          (raw['closeReason'] ??
+                  raw['cancelReason'] ??
+                  data['closeReason'] ??
+                  data['cancelReason'] ??
+                  raw['reason'] ??
+                  data['reason'] ??
+                  '')
+              .toString()
+              .toLowerCase();
+      final lossType =
+          (raw['lossStopType'] ?? data['lossStopType'] ?? '')
+              .toString()
+              .toLowerCase();
+      final lossStop = (raw['lossStop'] ?? data['lossStop'] ?? '').toString();
+      final looksStopLoss =
+          closeReason.contains('stop') ||
+          closeReason.contains('loss') ||
+          closeReason.contains('trigger') ||
+          (lossType == 'profit_ratio' &&
+              (lossStop == '0.5' || lossStop == '0.50'));
+      final looksManual =
+          closeReason.contains('manual') ||
+          closeReason.contains('user') ||
+          closeReason.contains('cancel_by_user');
+      if (!looksStopLoss || looksManual) {
+        logger.log(
+          'SLL RECYCLE $id: armed bot closed but not by recycle 50% SL (reason="$closeReason") - no reopen.',
+        );
+        stopLossLockState.clearRecycleArmed(id);
+        continue;
+      }
+      stopLossLockState.clearRecycleArmed(id); // prevent double reopen
+      await _reopenManualRecycleTrade(id, snap, raw);
+    }
+  }
+
+  Future<void> _reopenManualRecycleTrade(
+    String oldId,
+    Map<String, dynamic> snap,
+    Map<String, dynamic> raw,
+  ) async {
+    final data =
+        (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
+    final base = (snap['base'] ?? data['base'] ?? '')
+        .toString()
+        .toUpperCase()
+        .replaceAll(RegExp(r'\.PERP$'), '');
+    final quote = (snap['quote'] ?? data['quote'] ?? 'USDT')
+        .toString()
+        .toUpperCase();
+    final dir = (snap['direction'] ?? data['trend'] ?? data['direction'] ?? 'long')
+                .toString()
+                .toLowerCase() ==
+            'short'
+        ? 'short'
+        : 'long';
+    final leverage = (snap['leverage'] is num)
+        ? (snap['leverage'] as num).toInt()
+        : int.tryParse((data['leverage'] ?? snap['leverage'] ?? 1).toString()) ?? 1;
+    final gridNum =
+        int.tryParse((data['gridNum'] ?? data['grid_num'] ?? snap['gridNum'] ?? 10).toString()) ??
+            10;
+    final top =
+        double.tryParse((data['top'] ?? data['priceUpper'] ?? snap['top'] ?? '').toString()) ?? 0;
+    final bottom = double.tryParse(
+            (data['bottom'] ?? data['priceLower'] ?? snap['bottom'] ?? '').toString()) ??
+        0;
+    final startInvestment = (snap['investment'] is num)
+        ? (snap['investment'] as num).toDouble()
+        : double.tryParse(
+                (data['actualInvestment'] ?? data['quoteInvestment'] ?? snap['investment'] ?? 1)
+                    .toString()) ??
+            1;
+    if (base.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
+      logger.log(
+        'SLL RECYCLE $oldId: missing snapshot params - cannot reopen.',
+        level: 'ERROR',
+      );
+      return;
+    }
+    final symbol = '${base}_${quote}_PERP';
+    var investment = startInvestment < 1 ? 1.0 : startInvestment;
+    for (var attempt = 0; attempt < 100000; attempt++) {
+      try {
+        final price = await pionex.getTickerPrice(symbol) ?? (dir == 'long' ? bottom : top);
+        final result = await pionex.createFuturesGrid(
+          base: base,
+          quote: quote,
+          buOrderData: {
+            'symbol': symbol,
+            'trend': dir,
+            'leverage': leverage,
+            'gridNum': gridNum,
+            'priceUpper': '$top',
+            'priceLower': '$bottom',
+            'quoteInvestment': investment.toStringAsFixed(2),
+            'triggerPrice': '$price',
+            'triggerDirection': 'none',
+            'stopLossRatio': '',
+            'takeProfitRatio': '',
+            'autoTrailing': false,
+            'useAiParams': false,
+          },
+        );
+        final newId =
+            (result['buOrderId'] ?? (result['buOrderData'] as Map?)?['buOrderId'])
+                ?.toString();
+        logger.log(
+          'SLL RECYCLE $oldId: reopened $base $dir investment=\$${investment.toStringAsFixed(2)} newId=${newId ?? ''} (SLL on, recycle on).',
+        );
+        if (newId != null && newId.isNotEmpty) {
+          try {
+            sllDisabled.setDisabled(newId, false);
+          } catch (_) {}
+          try {
+            sllRecycleDisabled.setDisabled(newId, false);
+          } catch (_) {}
+          stopLossLockState.forget(newId);
+        }
+        return;
+      } catch (e) {
+        logger.log(
+          'SLL RECYCLE $oldId: reopen attempt investment=\$${investment.toStringAsFixed(2)} failed: $e',
+          level: 'ERROR',
+        );
+        investment += 1;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  Map<String, dynamic> _sllRecycleSnapshot(GridBot bot) => {
+        'base': bot.base,
+        'quote': bot.quote,
+        'direction': bot.trend?.name,
+        'leverage': bot.leverage,
+        'gridNum': null,
+        'top': bot.top,
+        'bottom': bot.bottom,
+        'investment': bot.actualInvestment,
+        'buOrderId': bot.buOrderId,
+      };
+
+  Future<List<String>> _readRedList(CdpClient cdp) async {
+    WatchlistReading watchlist;
+    try {
+      watchlist = await readWatchlist(cdp, wantName: _redListName);
+    } catch (e) {
+      logger.log('RED LIST read failed: $e');
+      return List.of(_redListSymbols);
+    }
+    if (!watchlist.found) {
+      logger.log('RED LIST unavailable: ${watchlist.error ?? 'not found'}');
+      return List.of(_redListSymbols);
+    }
+    // NOT gated on yet - live-tested 2026-09-01 and the heuristic
+    // false-positived on the watchlist panel's "Add symbol" button (matched
+    // as if it were a selected tab), which blocked EVERY Red List read on a
+    // live account until reverted. Logging only, for future investigation
+    // with a properly-verified selector, same discipline the flag-toggle
+    // discovery used - never gate real trading behavior on an unverified
+    // DOM heuristic again.
+    if (watchlist.activeTabName != null &&
+        watchlist.activeTabName != _redListName) {
+      logger.log(
+        'RED LIST: active-tab heuristic reports "${watchlist.activeTabName}" (informational only, '
+        'not currently enforced - see _readRedList).',
+      );
+    }
+    // Per the user (2026-09-06): keep every Red List entry exactly as
+    // TradingView names it - no qualifySymbol rebuilding, which forced
+    // "BINANCE:" onto every symbol regardless of what's actually listed.
+    final named = List<String>.from(watchlist.symbols);
+    final prev = List.of(_redListSymbols);
+    // Bug fixed 2026-09-15, confirmed live (per the user: "the running
+    // trades suddenly has last tag. i did not do that but by itself"):
+    // right after a TradingView reconnect ("TV/CDP RECOVERED"), the very
+    // first watchlist read came back `found: true` but with ZERO symbols -
+    // the DOM panel was present but hadn't finished repopulating its rows
+    // yet. That passed the `!watchlist.found` guard above (which only
+    // catches a missing/errored panel), so it was trusted as "the user
+    // cleared their whole Red List" and cascaded into the mass-retire loop
+    // below for all 27 previously-tracked symbols - including marking
+    // GALAUSDT's and DOGEUSDT's currently-running auto bots "Last", live,
+    // with no user action at all. A genuinely non-empty list dropping to
+    // truly empty is trusted from the SECOND consecutive empty read
+    // onward (one glitchy read is exactly the failure mode seen; two in a
+    // row is far more likely a real, deliberate clear).
+    if (named.isEmpty && prev.isNotEmpty) {
+      if (!_redListWasEmptyLastRead) {
+        _redListWasEmptyLastRead = true;
+        logger.log(
+          'RED LIST: read came back empty right after a previously non-empty '
+          'list (${prev.length} symbols) - treating as a transient/incomplete '
+          'read (e.g. right after a reconnect) rather than "everything was '
+          'removed"; keeping the previous list for this cycle.',
+        );
+        return List.of(prev);
+      }
+      logger.log(
+        'RED LIST: read came back empty for a second consecutive cycle - '
+        'now trusting it as genuine.',
+      );
+    } else {
+      _redListWasEmptyLastRead = false;
+    }
+    _redListSymbols = named;
+    for (final sym in prev) {
+      if (named.contains(sym)) continue;
+      final key = _gridKey(_baseOf(sym));
+      // Bug fixed 2026-09-11, per the user ("if user removes a pair from
+      // the red list and there is currently a running auto bot for it,
+      // the app should make this bot Last"): this used to only add to
+      // _sessionRetiredPairs - an in-memory, THIS-PROCESS-ONLY skip list
+      // that blocks new opens but is invisible in the GUI (the "Last" tag/
+      // toggle built this session reads RetiredStore, not this set) and
+      // is silently forgotten on every engine restart, letting a
+      // supposedly-retired pair recycle-reopen again. A running AUTO bot
+      // now gets a real, persistent "Last" mark via RetiredStore - the
+      // exact same mechanism the GUI's own Last toggle uses - so it shows
+      // the tag, survives restarts, and is undoable the normal way. A
+      // manual bot (never touched by the app) or no bot at all still only
+      // gets the session-only skip, which is all that's needed there.
+      final appGrid = _activeGridsById.values
+          .cast<GridBot?>()
+          .firstWhere(
+            (b) => b?.pairKey == key && b?.appInitiated == true,
+            orElse: () => null,
+          );
+      if (appGrid != null) {
+        final base = _baseOf(sym);
+        final removedCategory =
+            botCategories.categoryOf(appGrid.buOrderId) ?? AutoCategory.oneHour;
+        retired.addRetiredBases([(base: base, category: removedCategory)]);
+        _recordHistory(
+          BotHistoryEntry.fromBot(
+            appGrid,
+            kind: BotHistoryKind.last,
+            detail:
+                'Retired — $sym was removed from the Red List while this '
+                'auto bot was running; it will finish naturally and never '
+                'auto-recreate.',
+            category: botCategories.categoryOf(appGrid.buOrderId),
+          ),
+        );
+        logger.log(
+          'RED LIST: $sym removed from list - its running auto bot '
+          '(${appGrid.buOrderId}) is now marked Last (will finish '
+          'naturally, never auto-recreate).',
+        );
+      } else if (_anyGridForKey(key)) {
+        logger.log(
+          'RED LIST: $sym removed from list but has an active manual grid - left running, no new trades on it',
+        );
+      } else {
+        logger.log(
+          'RED LIST: $sym removed from list - retiring, no further trades on it',
+        );
+      }
+      _sessionRetiredPairs.add(sym);
+    }
+    logger.log('RED LIST (${named.length}): ${named.join(', ')}');
+    return List.of(named);
   }
 
   Future<double?> _maxLeverageFor(String symbol) async {
@@ -7982,6 +8201,7 @@ class EngineService {
     }
   }
 
+
   /// Last chart-signal time already voice-announced per pair+category
   /// (2026-09-19, per the user) - keyed the same way as
   /// `_openEntryByPair`/`_nextInvestmentByPair` (`base/USDT|CATEGORY`).
@@ -8288,7 +8508,7 @@ class EngineService {
     required bool createBlocked,
     bool tradingPaused = false,
     AutoCategory category = AutoCategory.oneHour,
-    // Per the user's Worm10 spec Â§8 (Ignite): a bare zigzag event is
+    // Per the user's Worm10 spec §8 (Ignite): a bare zigzag event is
     // normally not enough to open on its own (see `worm10DecisionFor` -
     // "none" + zigzag -> no action) - Ignite is the one exception,
     // allowed to open on a bare zigzag too, not just a real OPEN1. Set
@@ -8383,7 +8603,7 @@ class EngineService {
         tradeDirectionOf(entry.direction),
         confirmedEvent.kind,
       );
-      // Â§4 of the user's spec: ignore a recycle/flip if it's literally the
+      // §4 of the user's spec: ignore a recycle/flip if it's literally the
       // SAME event (type+time) that opened the current trade - otherwise
       // the latest event, re-read every cycle until something newer prints,
       // would close-then-reopen the exact same bot forever.
@@ -8466,7 +8686,7 @@ class EngineService {
           });
           return;
         }
-        // Â§4: a recycle only goes ahead if the reopen is allowed - closing a
+        // §4: a recycle only goes ahead if the reopen is allowed - closing a
         // right-way trade that can't be replaced just realizes its P&L. A flip
         // isn't gated this way: closing a wrong-way trade is still right even
         // if the new side can't open.
@@ -8718,7 +8938,7 @@ class EngineService {
             logger.log('GRID CLOSE FAILED $symbol: $e');
           }
         }
-        // Reopen on the spot (Â§4: a recycle or flip is a close AND an open).
+        // Reopen on the spot (§4: a recycle or flip is a close AND an open).
         // This can't wait for a later cycle: a flip on a bare zigzag wouldn't
         // open from flat by itself.
         if (closed && !retired.isRetiredBase(base, category)) {
@@ -9173,7 +9393,7 @@ class EngineService {
     // was never the problem), but real enough to fix. Skips the probe the
     // same way dry-run already does (a rough row estimate, no
     // actualInvestment/extraMargin/liquidationPrice - the report shows
-    // "â€”" for those, exactly like it already does whenever they're null)
+    // "—" for those, exactly like it already does whenever they're null)
     // - this pair's range/direction/TP/SL preview above is still fully
     // real and free (computed from data already on hand), just not the
     // Pionex-side investment split, which is meaningless here anyway.
@@ -9657,7 +9877,7 @@ class EngineService {
       return;
     }
 
-    // No trigger `condition` is ever sent (PRD Â§10 rule 11) - a conditional
+    // No trigger `condition` is ever sent (PRD §10 rule 11) - a conditional
     // bot stays in `prepare` forever if price never reaches the trigger.
     // (row / quoteInvestment / extraMargin were already determined above via
     // the checkParams probe, together with the grid-count search.)
@@ -10384,2819 +10604,10 @@ class EngineService {
   /// Captures a read-only preview of this candidate for the dashboard's
   /// "Last report" checklist, independent of whether the engine actually
   /// opens it (decided further below by the risk gate / dry-run check). In
-  /// live mode this just reuses the numbers already probed above â€” zero
+  /// live mode this just reuses the numbers already probed above — zero
   /// extra API calls. In confirm mode it runs its own supplemental
   /// checkParams probe so the preview is still accurate even though the
-  /// engine itself won't act on this pair â€” checkParams is a Pionex-side
-  /// dry-run validation call that never creates anything, so this is safe
-  /// to run regardless of mode.
-  /// Empirically finds a top/bottom rounding Pionex's checkParams accepts
-  /// for [futuresBase] - see the call site's comment in `_manageGridPair`
-  /// for the full story. Tries 8 decimals down to 0, stopping at the first
-  /// one that doesn't fail with a "quote precision" error (a `row` of
-  /// [config.technique.minGrids] is used purely to make a valid probe call;
-  /// it has no bearing on the price precision Pionex is checking here).
-  /// Returns null only if nothing from 8 down to 0 decimals is accepted -
-  /// genuinely unrecoverable for this pair right now, not something to
-  /// guess past.
-  /// Bug fixed/extended 2026-09-14, per the user's real-liquidation-price
-  /// 60/40 spec: this already made a real `checkFuturesGrid` probe at
-  /// `row: config.technique.minGrids` (3) purely to find an accepted
-  /// decimal precision, then discarded the response. That response also
-  /// carries Pionex's own `estimateLiquidationPriceUp`/`...Down` fields -
-  /// exactly the "3 number of grids as initial calculation" probe the user
-  /// described - so this now returns that too, instead of a second,
-  /// redundant Pionex call.
-  Future<({double top, double bottom, double? liquidationPrice})?>
-  _resolveQuotePrecision({
-    required String futuresBase,
-    required double top,
-    required double bottom,
-    required GridDirection direction,
-    required double leverage,
-    required String investment,
-  }) async {
-    for (var decimals = 8; decimals >= 0; decimals--) {
-      final roundedTop = double.parse(top.toStringAsFixed(decimals));
-      final roundedBottom = double.parse(bottom.toStringAsFixed(decimals));
-      if (roundedTop <= roundedBottom) continue;
-      try {
-        final resp = await pionex.checkFuturesGrid(
-          base: futuresBase,
-          quote: 'USDT',
-          buOrderData: {
-            'top': roundedTop.toString(),
-            'bottom': roundedBottom.toString(),
-            'row': config.technique.minGrids,
-            'grid_type': 'arithmetic',
-            'trend': direction.wireValue,
-            'leverage': leverage,
-            'quoteInvestment': investment,
-          },
-        );
-        final liquidationPrice = double.tryParse(
-          '${direction == GridDirection.long ? resp['estimateLiquidationPriceDown'] : resp['estimateLiquidationPriceUp']}',
-        );
-        return (
-          top: roundedTop,
-          bottom: roundedBottom,
-          liquidationPrice: liquidationPrice,
-        );
-      } on RateLimitException {
-        return null;
-      } catch (e) {
-        if ('$e'.toLowerCase().contains('quote precision')) continue;
-        rethrow;
-      }
-    }
-    return null;
-  }
-
-  Future<void> _recordReportPreview({
-    required String symbol,
-    required String base,
-    required String futuresBase,
-    required GridDirection direction,
-    required RangeResult range,
-    required LiquidationLevels lvl,
-    required double maxLev,
-    required double leverage,
-    required double trigger,
-    required double investment,
-    required bool autoReserve,
-    required bool isDryRun,
-    required int liveRow,
-    required String liveActualInvestment,
-    required String? liveExtraMargin,
-    required double? liveLiquidationPreview,
-    required AutoCategory category,
-  }) async {
-    var row = liveRow;
-    var actualInvestment = double.tryParse(liveActualInvestment);
-    var extraMargin = liveExtraMargin == null
-        ? null
-        : double.tryParse(liveExtraMargin);
-    var liquidationPrice = liveLiquidationPreview;
-
-    if (isDryRun) {
-      try {
-        Map<String, dynamic>? probeResponse;
-        row = await probeMaxGridCount(
-          minGrids: config.technique.minGrids,
-          maxGrids: config.technique.effectiveMaxGrids,
-          checkRowValid: (candidate) async {
-            try {
-              final resp = await pionex.checkFuturesGrid(
-                base: futuresBase,
-                quote: 'USDT',
-                buOrderData: {
-                  'top': range.top.toString(),
-                  'bottom': range.bottom.toString(),
-                  'row': candidate,
-                  'grid_type': 'arithmetic',
-                  'trend': direction.wireValue,
-                  'leverage': leverage,
-                  'quoteInvestment': investment.toString(),
-                  if (autoReserve) 'extraMargin': true,
-                },
-              );
-              probeResponse = resp;
-              return true;
-            } on RateLimitException {
-              rethrow; // abort the whole probe sequence, not just this row
-            } catch (e) {
-              // Bug fixed 2026-09-09: was silent - see the identical fix in
-              // _computeCategoryCheckPreview for the full reasoning.
-              logger.log(
-                'REPORT PREVIEW $symbol[${category.label}]: row=$candidate rejected by Pionex checkFuturesGrid: $e',
-              );
-              return false;
-            }
-          },
-        );
-        if (probeResponse != null) {
-          actualInvestment =
-              double.tryParse('${probeResponse!['estimateInvestment']}') ??
-              actualInvestment;
-          extraMargin = double.tryParse(
-            '${probeResponse!['estimateExtraMargin']}',
-          );
-          liquidationPrice = direction == GridDirection.long
-              ? double.tryParse(
-                  '${probeResponse!['estimateLiquidationPriceDown']}',
-                )
-              : double.tryParse(
-                  '${probeResponse!['estimateLiquidationPriceUp']}',
-                );
-        }
-      } catch (e) {
-        logger.log(
-          'REPORT PREVIEW $symbol: checkParams probe failed ($e) - preview will show a rough estimate',
-        );
-      }
-    }
-
-    final preview = PreviewGridPair(
-      symbol: symbol,
-      base: base,
-      quote: 'USDT',
-      direction: direction,
-      top: range.top,
-      bottom: range.bottom,
-      stable: lvl.stable,
-      widenApplied: lvl.widenApplied,
-      takeProfitPrice: lvl.takeProfitPrice,
-      stopLossPrice: lvl.stopLossPrice,
-      maxLeverage: maxLev,
-      leverage: leverage,
-      gridCount: row,
-      entryPrice: trigger,
-      actualInvestment: actualInvestment,
-      extraMargin: extraMargin,
-      liquidationPrice: liquidationPrice,
-      category: category,
-    );
-    // Instant update: persist this ONE pair's fresh preview right now,
-    // rather than waiting for the rest of the Red-list sweep to finish -
-    // the dashboard picks it up on its next 5s poll instead of only once
-    // the whole checkup completes.
-    _mergeLastReportEntry(preview);
-  }
-
-  /// [resolution] is the MSB/OB price-range timeframe - 'D' (Daily) for the
-  /// original/1H category; per-category callers pass their own
-  /// [AutoCategory.rangeResolution] instead (2026-09-07).
-  Future<List<ZigzagSegment>?> _readZigzagLines(
-    String symbol, {
-    String resolution = 'D',
-  }) async {
-    if (!(await _ensureCustomScripts())) return null;
-    final switched = await setChartView(_cdp!, symbol, resolution);
-    if (switched.switched) {
-      await closeTvPopups(_cdp!, log: _popupLogAt('$symbol $resolution switch'));
-    }
-    if (!switched.ok) {
-      logger.log(
-        'CHART SWITCH FAILED to $symbol $resolution: ${switched.error ?? 'timeout'}',
-      );
-      await _noteChartSwitch(false);
-      return null;
-    }
-    await _noteChartSwitch(true);
-    // Bug fixed 2026-09-16, per the user ("tried with eth and with btc
-    // clicked thunder icon... still not ok"): setChartView only waits for
-    // the chart to confirm the new symbol/resolution - it says nothing
-    // about whether the Daily MSB/OB custom-script's zigzag overlay has
-    // finished redrawing on it yet. This used to read the drawing lines
-    // immediately after switching, with no retry - unlike the signal read
-    // just above (_checkBuySellOnPair), which already waits up to 30s for
-    // its indicator. Confirmed live: "SKIP $symbol: no price range..."
-    // fired 103 times in one day across BTC/ETH/DOGE/DOT, purely from
-    // reading the overlay a beat too early, not from a genuinely absent
-    // range. Retrying for a few seconds before giving up matches the same
-    // wait-for-indicator discipline used elsewhere in this file.
-    const budgetSec = 8;
-    final started = DateTime.now();
-    while (true) {
-      final lines = await readLines(_cdp!, customScripts[0].scriptIdPart);
-      final usable = lines.where((l) => !l.horizontal && l.y1 != l.y2);
-      if (usable.isNotEmpty) return lines;
-      if (DateTime.now().difference(started).inSeconds >= budgetSec) {
-        logger.log(
-          'ZIGZAG WAIT $symbol $resolution: MSB/OB overlay had no usable lines after ${budgetSec}s - giving up.',
-        );
-        return lines;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 1000));
-    }
-  }
-}
-
-/// Finds the chart legend's "Flag symbol"/"Unflag symbol" toggle button
-/// (see `_toggleRedListFlag`) - confirmed via live DOM inspection
-/// (2026-09-01) to be a real, self-labeling `title` attribute, not a guess.
-/// Assumed (not yet independently proven) that the flag applies to
-/// whichever colored watchlist tab is currently active in the panel - this
-/// app always leaves "Red list" selected there, but `_toggleRedListFlag`
-/// re-reads the actual watchlist afterward regardless, so a wrong
-/// assumption here shows up as a reported failure, never a false success.
-const _findFlagButtonExpr = '''(function() {
-  var btns = document.querySelectorAll('button[title="Flag symbol"], button[title="Unflag symbol"]');
-  for (var i = 0; i < btns.length; i++) {
-    var el = btns[i];
-    if (el.offsetParent === null) continue;
-    var r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) continue;
-    return { button: { title: el.getAttribute('title'), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } };
-  }
-  return { button: null };
-})()''';
-), '');
-    final quote = (snap['quote'] ?? data['quote'] ?? 'USDT').toString().toUpperCase();
-    final dir = (snap['direction'] ?? data['trend'] ?? data['direction'] ?? 'long').toString().toLowerCase() == 'short' ? 'short' : 'long';
-    final leverage = (snap['leverage'] is num) ? (snap['leverage'] as num).toInt() : int.tryParse((data['leverage'] ?? snap['leverage'] ?? 1).toString()) ?? 1;
-    final gridNum = int.tryParse((data['gridNum'] ?? data['grid_num'] ?? snap['gridNum'] ?? 10).toString()) ?? 10;
-    final top = double.tryParse((data['top'] ?? data['priceUpper'] ?? snap['top'] ?? '').toString()) ?? 0;
-    final bottom = double.tryParse((data['bottom'] ?? data['priceLower'] ?? snap['bottom'] ?? '').toString()) ?? 0;
-    final startInvestment = (snap['investment'] is num) ? (snap['investment'] as num).toDouble() : double.tryParse((data['actualInvestment'] ?? data['quoteInvestment'] ?? snap['investment'] ?? 1).toString()) ?? 1;
-    if (base.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
-      logger.log('SLL RECYCLE ' + oldId + ': missing snapshot params - cannot reopen.', level: 'ERROR');
-      return;
-    }
-    final symbol = base + '_' + quote + '_PERP';
-    var investment = startInvestment < 1 ? 1.0 : startInvestment;
-    for (var attempt = 0; attempt < 100000; attempt++) {
-      try {
-        final price = await pionex.getTickerPrice(symbol) ?? (dir == 'long' ? bottom : top);
-        final result = await pionex.createFuturesGrid(
-          base: base,
-          quote: quote,
-          buOrderData: {
-            'symbol': symbol,
-            'trend': dir,
-            'leverage': leverage,
-            'gridNum': gridNum,
-            'priceUpper': top.toString(),
-            'priceLower': bottom.toString(),
-            'quoteInvestment': investment.toStringAsFixed(2),
-            'triggerPrice': price.toString(),
-            'triggerDirection': 'none',
-            'stopLossRatio': '',
-            'takeProfitRatio': '',
-            'autoTrailing': false,
-            'useAiParams': false,
-          },
-        );
-        final newId = (result['buOrderId'] ?? (result['buOrderData'] as Map?)?['buOrderId'])?.toString();
-        logger.log('SLL RECYCLE ' + oldId + ': reopened ' + base + ' ' + dir + ' investment=$' + investment.toStringAsFixed(2) + ' newId=' + (newId ?? ''));
-        if (newId != null && newId.isNotEmpty) {
-          try { sllDisabled.setDisabled(newId, false); } catch (_) {}
-          try { sllRecycleDisabled.setDisabled(newId, false); } catch (_) {}
-          stopLossLockState.forget(newId);
-        }
-        return;
-      } catch (e) {
-        logger.log('SLL RECYCLE ' + oldId + ': reopen attempt investment=$' + investment.toStringAsFixed(2) + ' failed: ' + e.toString(), level: 'ERROR');
-        investment += 1;
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-    }
-  }
-
-  Map<String, dynamic> _sllRecycleSnapshot(GridBot bot) => {
-        'base': bot.base,
-        'quote': bot.quote,
-        'direction': bot.trend?.name,
-        'leverage': bot.leverage,
-        'gridNum': null,
-        'top': bot.top,
-        'bottom': bot.bottom,
-        'investment': bot.actualInvestment,
-        'buOrderId': bot.buOrderId,
-      };
-
-  /// Moves [x] USDT from this bot's extra margin into its investment:
-  /// reduceMargin (to free balance), then invest_in. If the invest step
-  /// fails, the money is put back as margin.
-  Future<void> _sllTopUp(
-    GridBot bot,
-    double x,
-    double price,
-    double pct, {
-    bool recycleOn = false,
-  }) async {
-    final id = bot.buOrderId;
-    final actual = bot.actualInvestment!;
-    final check = await pionex.checkReduceMargin(buOrderId: id, amount: x);
-    final maxAmount = double.tryParse('${check['maxAmount']}') ?? 0;
-    if (check['checkResult'] != true || maxAmount <= 0) {
-      logger.log(
-        'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% but Pionex '
-        'allows no margin reduction now (max $maxAmount) - retrying next pass.',
-      );
-      return;
-    }
-    final amount = maxAmount < x ? maxAmount : x;
-    // Default: SL blank before a top-up (per the user, 2026-11-15).
-    // Recycle ON (manual only, 2026-12-06): set SL to 50% P&L percentage
-    // (Pionex profit_ratio) instead of blank, then 30-min pause still applies.
-    if (recycleOn) {
-      try {
-        await pionex.updateTriggerProfitLoss(
-          buOrderId: id,
-          lossStopType: 'profit_ratio',
-          lossStopValue: '0.5',
-        );
-      } catch (e) {
-        logger.log(
-          'SLL ${bot.pairKey} ($id): could not set 50% P&L SL before recycle top-up ($e) '
-          '- no money moved, retrying next pass.',
-          level: 'ERROR',
-        );
-        return;
-      }
-      stopLossLockState.markRecycleArmed(id, DateTime.now(), _sllRecycleSnapshot(bot));
-      logger.log(
-        'SLL ${bot.pairKey} ($id): Recycle ON - SL set to 50% P&L before top-up; '
-        '30-min SLL pause started.',
-      );
-    } else {
-      try {
-        await pionex.updateTriggerProfitLoss(
-          buOrderId: id,
-          lossStopType: 'profit_amount',
-          lossStopValue: '',
-        );
-      } catch (e) {
-        logger.log(
-          'SLL ${bot.pairKey} ($id): could not set SL blank before the top-up ($e) '
-          '- no money moved, retrying next pass.',
-          level: 'ERROR',
-        );
-        return;
-      }
-      stopLossLockState.markSlClearedForTopUp(id, DateTime.now());
-      logger.log(
-        'SLL ${bot.pairKey} ($id): SL set blank before the top-up - the \$50 lock '
-        'restarts from scratch 30 min after the last top-up.',
-      );
-    }
-    await pionex.reduceMargin(buOrderId: id, amount: amount);
-    await Future<void>.delayed(const Duration(seconds: 3));
-    try {
-      await pionex.investInFuturesGrid(
-        buOrderId: id,
-        openPrice: price,
-        quoteInvestment: amount,
-      );
-    } catch (e) {
-      // Per the user (2026-11-09): the money stays booked for this bot and
-      // is retried every pass until it is added - never put back as margin.
-      stopLossLockState.setOwed(id, amount);
-      logger.log(
-        'SLL ${bot.pairKey} ($id): adding \$${amount.toStringAsFixed(2)} to the '
-        'investment failed ($e) - kept booked for this bot, retrying every 5s.',
-        level: 'ERROR',
-      );
-      return;
-    }
-    _sllPendingTopUp[id] = (
-      expectedActual: actual + amount,
-      at: DateTime.now(),
-    );
-    logger.log(
-      'SLL ${bot.pairKey} ($id): P&L=${pct.toStringAsFixed(1)}% >= 300% - moved '
-      '\$${amount.toStringAsFixed(2)} from extra margin to investment '
-      '(\$${actual.toStringAsFixed(2)} -> \$${(actual + amount).toStringAsFixed(2)}).',
-    );
-  }
-
-  /// Last chart-signal time already voice-announced per pair+category
-  /// (2026-09-19, per the user) - keyed the same way as
-  /// `_openEntryByPair`/`_nextInvestmentByPair` (`base/USDT|CATEGORY`).
-  /// In-memory only: a restart re-announcing whatever signal happens to be
-  /// current is an acceptable one-time repeat, same tradeoff as
-  /// `_lastAutoCandleTs` and every other purely-informational tracker in
-  /// this class.
-  final Map<String, int> _lastAnnouncedSignalTimeByPair = {};
-
-  /// True (and marks [signalTime] as announced for [entryKey]) only if it
-  /// hasn't already been voice-announced. Shared between
-  /// [_announceChartSignalIfFresh] (fires from the chart alone, ahead of
-  /// any real action) and the real open/close voice triggers elsewhere in
-  /// this class, so the SAME underlying signal is never spoken twice just
-  /// because both the chart-only detector and the real action happened to
-  /// process it in the same pass.
-  ///
-  /// Bug fixed 2026-09-20, live (per the user: "voice occurs twice for
-  /// same trigger" / "3m close ltc... twice") - confirmed in
-  /// `trade-start-events.jsonl`: DOTUSDT/OPUSDT/LTCUSDT each had two
-  /// identical `stop` events under 2ms apart. Root cause:
-  /// `_announceChartSignalIfFresh` (called earlier in `_runAutoCheckup`'s
-  /// per-base loop) and the pre-existing real opposite-signal-close code
-  /// further down in `_manageGridPair` each independently detected the
-  /// SAME opposite signal and each wrote their own `stop` event, since
-  /// neither knew about the other. Routing every voice-write through this
-  /// one shared gate means whichever fires first wins and the other sees
-  /// its own signal.time already covered.
-  bool _shouldAnnounceSignal(String entryKey, int signalTime) {
-    final last = _lastAnnouncedSignalTimeByPair[entryKey];
-    if (last != null && signalTime <= last) return false;
-    _lastAnnouncedSignalTimeByPair[entryKey] = signalTime;
-    return true;
-  }
-
-  /// Speaks a voice alert for a fresh chart signal on a pair+interval the
-  /// app is currently watching (waiting to open, or already running) -
-  /// per the user's explicit spec (2026-09-19): "app speak only if there
-  /// is pair in waiting or currently running in auto... it does not
-  /// matter if this trigger has been taking effect in opening/closing
-  /// anything in the app... app only speaking about triggers in trading
-  /// view according to chart reading for a certain pair in a certain
-  /// interval." Deliberately independent of every real-trade gate
-  /// (fresh-signal-wait, risk gate, margin, pause) - this only reports
-  /// what the CHART shows, not what the app did about it. Reuses the
-  /// exact same [TradeStartEvent] shape/file/wording the GUI already
-  /// speaks for a genuine open/close (2026-09-17 feature) - per the
-  /// user's own example ("app will say: 1 H start btc... it does not
-  /// matter if app started btc 1H") the phrasing is identical either way,
-  /// so no GUI change is needed at all; only the engine writes an extra
-  /// event here, before (and independent of) whatever the real open/close
-  /// path further down in `_manageGridPair` decides to do with the same
-  /// signal.
-  void _announceChartSignalIfFresh(
-    String symbol,
-    AutoCategory category,
-    Worm10Event? confirmedEvent,
-  ) {
-    if (confirmedEvent == null) return;
-    final base = _baseOf(symbol);
-    final key = _gridKey(base);
-    final entryKey = '$key|${category.wireValue}';
-    if (!_shouldAnnounceSignal(entryKey, confirmedEvent.time)) return;
-    final direction = worm10EventDirection(confirmedEvent.kind) == TradeDirection.long
-        ? GridDirection.long
-        : GridDirection.short;
-    final existing = _appGridForKey(key, category);
-    if (existing != null) {
-      // Running - only a signal OPPOSITE the running position's own
-      // direction is a meaningful trigger (a same-direction signal on an
-      // already-running bot isn't acted on anywhere else in the app
-      // either, so it isn't spoken here). Prefers the app's own recorded
-      // entry direction, falling back to Pionex's own reported trend for
-      // an adopted bot the app never recorded an entry for.
-      final runningDirection =
-          _openEntryByPair[entryKey]?.direction ?? existing.trend;
-      if (runningDirection == null || direction == runningDirection) return;
-      // Speaks BOTH halves of the same chart event (2026-09-19, per the
-      // user, live DOTUSDT example: a fresh signal opposite a running
-      // position closed a short on a buy signal, and the app's own
-      // recycle logic immediately reopened DOT long on that EXACT same
-      // signal moments later - "this point is start as well ... after
-      // close, app should speak start"). The close is written first, the
-      // paired start second, matching the user's own stated order -
-      // regardless of whether the app's own gates (margin, risk gate,
-      // fresh-signal-wait for a first-ever Start) actually let it reopen,
-      // same "chart reading only" principle as everywhere else here.
-      storage.appendJsonl(
-        storage.tradeStartEventsFile,
-        TradeStartEvent(
-          id: BotHistoryEntry.newId(),
-          ts: DateTime.now(),
-          kind: TradeTriggerKind.stop,
-          base: base,
-          direction: runningDirection,
-          category: category,
-        ).toJson(),
-      );
-      storage.appendJsonl(
-        storage.tradeStartEventsFile,
-        TradeStartEvent(
-          id: BotHistoryEntry.newId(),
-          ts: DateTime.now(),
-          kind: TradeTriggerKind.start,
-          base: base,
-          direction: direction,
-          category: category,
-        ).toJson(),
-      );
-      return;
-    }
-    // Not currently running - waiting/auto-managed only (this loop already
-    // never iterates a base outside this category's auto-managed list) -
-    // a fresh signal here is a meaningful "would open" trigger regardless
-    // of whether fresh-signal-wait/margin/risk-gate later lets it actually
-    // open.
-    storage.appendJsonl(
-      storage.tradeStartEventsFile,
-      TradeStartEvent(
-        id: BotHistoryEntry.newId(),
-        ts: DateTime.now(),
-        kind: TradeTriggerKind.start,
-        base: base,
-        direction: direction,
-        category: category,
-      ).toJson(),
-    );
-  }
-
-  Future<Map<String, dynamic>?> _waitForGridRunning(
-    String symbol,
-    String buOrderId,
-    String pairKey,
-  ) async {
-    final deadline = DateTime.now().add(CoreConstants.gridPrepareTimeout);
-    while (DateTime.now().isBefore(deadline)) {
-      Map<String, dynamic>? rec;
-      try {
-        final running = await pionex.getActiveGrids();
-        rec = running.cast<Map<String, dynamic>?>().firstWhere(
-          (o) =>
-              o?['buOrderId']?.toString() == buOrderId ||
-              ((o?['buOrderData'] as Map?)?['buOrderId'])?.toString() ==
-                  buOrderId,
-          orElse: () => null,
-        );
-        rec ??= await pionex.getBotOrderByBuOrderId(buOrderId);
-      } catch (e) {
-        logger.log('PREPARE $symbol: status poll error: $e');
-      }
-      if (rec != null) {
-        final status =
-            (rec['status'] ?? (rec['buOrderData'] as Map?)?['status'] ?? '')
-                .toString();
-        if (RegExp(
-          'running|open|active',
-          caseSensitive: false,
-        ).hasMatch(status)) {
-          logger.log(
-            'PREPARE $symbol $buOrderId: confirmed RUNNING (status=$status) - launched OK',
-          );
-          return rec;
-        }
-      }
-      await Future<void>.delayed(CoreConstants.gridPreparePoll);
-    }
-    // CHANGED 2026-09-15, per the user's explicit instruction: "you should
-    // not cancel any bot in app unless you got a feedback from pionex. bot
-    // should stay in same status... until feedback received from pionex" -
-    // this used to cancel the bot and forget it here, purely on a LOCAL
-    // timeout guess, with no confirmation from Pionex that it actually
-    // needs cancelling. Now takes no action at all: `createdBots` and
-    // `_openEntryByPair` are left exactly as they already were (tracked,
-    // open) - the bot's real status is left for the normal reconciliation
-    // loop (`_refreshActiveGrids`, which compares local tracking against
-    // Pionex's own active-grids list every cycle) to catch up on whenever
-    // Pionex actually reports something concrete, never guessed locally.
-    logger.log(
-      'PREPARE $symbol $buOrderId: still not confirmed running after ${CoreConstants.gridPrepareTimeout.inSeconds}s - '
-      'taking no local action (no cancel, no status change); left tracked as-is for the normal reconciliation loop to resolve once Pionex reports a real status.',
-    );
-    return null;
-  }
-
-  /// Surfaces Pionex's OWN real minimum/maximum investment for a rejected
-  /// `checkFuturesGrid` call, instead of just the generic "less than min
-  /// investment" error text (2026-09-24, per the user: "why when i am
-  /// trying to ignite waiting bots... it reply no signal" turned out to be
-  /// GALAUSDT genuinely under-funded for its currently-required (widened,
-  /// liquidation-safety) range at row=3 - confirmed live via a direct
-  /// `checkFuturesGrid` probe that Pionex's rejection body, even on
-  /// `result:false`, already carries the real numbers: `{"data":
-  /// {"minInvestment":"26.470433","maxInvestment":"3744.99..."}, "code":
-  /// "BOT_INVALID_ARGUMENT", "message":"less than min investment"}` -
-  /// previously discarded entirely; only the generic exception text ever
-  /// reached the log or the user). Returns null for any other error (a
-  /// different rejection code, a network failure, or a body that doesn't
-  /// parse) - callers fall back to logging `e` plain, unchanged.
-  String? _pionexMinInvestmentHint(Object e) {
-    if (e is! ApiException) return null;
-    final raw = e.rawBody;
-    if (raw == null) return null;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return null;
-      final data = decoded['data'];
-      if (data is! Map) return null;
-      final min = double.tryParse('${data['minInvestment']}');
-      if (min == null) return null;
-      return 'Pionex requires at least \$${min.toStringAsFixed(2)} investment for this pair\'s current range/leverage/grid-count';
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Adopts a bot that's genuinely running on Pionex but currently has no
-  /// in-memory [OpenEntry] for it - e.g. it was converted from manual via
-  /// the Dashboard's toggle, or (2026-09-10 finding, restated here after
-  /// being confirmed newly relevant 2026-09-24) the ENGINE ITSELF restarted
-  /// while the bot was running, which wipes `_openEntryByPair` entirely
-  /// (in-memory only, never persisted) - either way, without an entry, the
-  /// opposite-signal close guard has nothing to compare against (stays
-  /// null forever) and reconciliation's own recycle/history fallback (see
-  /// the `bot == null` branch far below) has no real investment/direction
-  /// data to recycle forward when this bot eventually closes, silently
-  /// recording `base`/`pairKey` as `'unknown'` and skipping the recycle
-  /// entirely instead. Synthesizes a real entry from the bot's own live
-  /// Pionex data the first time it's seen this way; a no-op if one already
-  /// exists.
-  ///
-  /// CRITICAL regression fixed 2026-09-24, live (per the user: "i am sure
-  /// there is an error in waiting bots and recycled money... it was
-  /// resently terminated with +3.9 usdt P&L .. whicl means this value
-  /// should be added to initital investment at recycled bot" - traced to
-  /// LINKUSDT closing via its Stop Loss Lock-locked SL and recording
-  /// `base: "unknown"`, zero recycle, confirmed live against Pionex
-  /// `getBotOrderByBuOrderId` showing the same real bot). Root cause: this
-  /// adoption logic previously lived ONLY inside `_manageGridPair`, called
-  /// once per pair per regular signal-check pass - but the 2026-09-23
-  /// chart-time-skip optimization means an already-running, Stop-Loss-Lock-
-  /// tagged base's pass never calls `_manageGridPair` AT ALL any more (the
-  /// entire point of that optimization). Combined with tonight's several
-  /// engine restarts (each wiping `_openEntryByPair` for every tagged
-  /// running bot), every currently-tagged base's entry went permanently
-  /// unadopted from the moment of whichever restart came first, until that
-  /// bot finally closed with nothing to recycle. Fixed by calling this
-  /// SAME adoption logic directly from both Stop-Loss-Lock skip sites too
-  /// (`_runAutoCheckup`'s per-base loop and `_runCycle`'s per-pair loop),
-  /// right before each one's own `continue` - the one piece of bookkeeping
-  /// those skips still need to do even though the full chart-costing
-  /// signal check stays skipped.
-  void _adoptOpenEntryIfNeeded(
-    GridBot existing,
-    String entryKey,
-    String base,
-    AutoCategory category,
-  ) {
-    if (_openEntryByPair[entryKey] != null ||
-        existing.trend == null ||
-        existing.entryPrice == null) {
-      return;
-    }
-    _openEntryByPair[entryKey] = OpenEntry(
-      direction: existing.trend!,
-      // Per the user (2026-09-06): entryTime everywhere else is a
-      // TradingView bar time in SECONDS (see signal.time) - this was
-      // storing milliseconds instead, so the opposite-signal close's
-      // "last.time > entry.entryTime" check would never be true for an
-      // adopted bot.
-      entryTime:
-          (existing.startTime ?? DateTime.now()).millisecondsSinceEpoch ~/
-          1000,
-      entryPrice: existing.entryPrice!,
-      // Bug fixed 2026-09-10, live (traced from a LINKUSDT recycle showing
-      // "next investment=0.8" when the bot's real total was $5.0): prefer
-      // `initialInvestment` (`initUsdtInvestment` - the bot's real TOTAL
-      // investment) over `actualInvestment` alone (just the active-margin
-      // sliver).
-      investment:
-          existing.initialInvestment ??
-          ((existing.actualInvestment ?? 0) + (existing.extraMargin ?? 0)),
-      buOrderId: existing.buOrderId,
-    );
-    autoManagedByCategory[category]!.addBase(base);
-    // Untagged bots default to 1H (see _appGridForKey) - stamp the tag
-    // explicitly now so History/tables show it consistently from here.
-    if (botCategories.categoryOf(existing.buOrderId) == null) {
-      botCategories.setCategory(existing.buOrderId, category);
-    }
-    logger.log(
-      'ADOPTED $entryKey: buOrderId=${existing.buOrderId} now tracked as app-initiated (${category.label}) - opposite-signal close/recycle is active for it from here on.',
-    );
-  }
-
-  Future<void> _manageGridPair(
-    GridPairConfig pair,
-    // Worm10 Hybrid Decision technique (2026-10-25, per the user) -
-    // already fully confirmed (3-read "1 million sure" + survived one
-    // more full candle, see `_confirmedWorm10Event`) by the caller before
-    // this function ever runs. Replaces `BuySellCheck? check` entirely -
-    // this function no longer does any of its own confirmation/waiting.
-    Worm10Event? confirmedEvent, {
-    required bool checkNowTriggered,
-    required bool createBlocked,
-    bool tradingPaused = false,
-    AutoCategory category = AutoCategory.oneHour,
-    // Per the user's Worm10 spec Â§8 (Ignite): a bare zigzag event is
-    // normally not enough to open on its own (see `worm10DecisionFor` -
-    // "none" + zigzag -> no action) - Ignite is the one exception,
-    // allowed to open on a bare zigzag too, not just a real OPEN1. Set
-    // only by `_pairActionIgnite`/`_reigniteOpposite`. Still respects the
-    // closed-candle rule (`confirmedEvent` is still the gate's OWN
-    // confirmed output, never a raw unconfirmed read) and still bypasses
-    // nothing else (margin/risk gates, duplicate-grid checks) - those stay
-    // exactly as strict as a normal open.
-    bool bypassFreshSignalGate = false,
-    // Forces the open direction regardless of what the event says
-    // (2026-09-18, per the user: "if current bot xrp 3m short triggered sl
-    // for -50%, then next bot xrp 3m should be long... ignited immediately
-    // with new trading view calculations for price range" - a raw -50%
-    // baseline SL hit means the original direction was wrong, so the
-    // re-entry goes the opposite way outright rather than waiting for a
-    // fresh confirming signal). Set only by `_reigniteOpposite`.
-    // `confirmedEvent` is still read normally for its candle
-    // time/freshness bookkeeping - only the LONG/SHORT choice itself is
-    // overridden.
-    GridDirection? forcedDirection,
-    // The retroactive audit's own verdict (see `_auditRunningBot`): already
-    // replayed and re-read, and it can legitimately be older than the entry
-    // or be its recorded opening event, so the two guards against acting on a
-    // stale read of the latest event don't apply.
-    bool fromAudit = false,
-  }) async {
-    _lastCreateSkipReason = null;
-    final symbol = pair.symbol;
-    final base = _baseOf(symbol);
-    final futuresBase = _normalizeBase(base);
-    final key = _gridKey(base);
-    // Per the user (2026-09-07): a pair can have up to 3 simultaneous
-    // app-owned grids, one per category, each fully independent - every
-    // piece of THIS category's own bookkeeping (recycled investment, open
-    // entry) is keyed by pair+category, never by pair alone, or one
-    // category's close/reopen would clobber another's.
-    final entryKey = '$key|${category.wireValue}';
-
-    // A 1H/1D/1W vote action (see [_hybridVoteAction]): the vote already
-    // decided on the current state, so the 1H-only guards (same opening
-    // event, newer than the entry, a bare zigzag never opens) don't apply.
-    int? voteEntryScore;
-    if (confirmedEvent != null && _voteForced[entryKey] == confirmedEvent) {
-      voteEntryScore = _voteForcedScore[entryKey];
-      _voteForced.remove(entryKey);
-      _voteForcedScore.remove(entryKey);
-      fromAudit = true;
-      bypassFreshSignalGate = true;
-    }
-
-    var investment = pair.investment;
-    // Bug fixed 2026-09-10, live (per the user: "why still i can see
-    // initial investment for all recycled bots 5$"): this used to remove
-    // the recycled entry immediately on READING it here, regardless of
-    // whether this specific call actually went on to create a real grid.
-    // Confirmed via a live INVESTMENT SAMPLE diagnostic that every
-    // currently-running recycled bot's real Pionex total
-    // (quoteInvestment+extraMargin) was exactly the flat $5 default, not
-    // the recycled amount its own "RECYCLE ... using reinvested amount"
-    // log line had just computed moments earlier - traced to the FIRST
-    // reopen attempt after a close routinely failing for an unrelated
-    // transient reason (e.g. "no price range yet") AFTER this line had
-    // already consumed and discarded the recycled entry, so the VERY NEXT
-    // attempt (which succeeded) fell back to the flat default with no
-    // trace of the loss. Peek only here now; the entry is removed later,
-    // only once a real createFuturesGrid call has actually been accepted
-    // by Pionex (see the matching `_nextInvestmentByPair.remove` right
-    // after `_openEntryByPair[entryKey]` is set for the new bot below) -
-    // any earlier return path (no signal, no range, gate blocked, margin
-    // rule refused, etc.) now leaves the recycled amount intact for the
-    // next attempt instead of silently spending it on nothing.
-    if (_nextInvestmentByPair.containsKey(entryKey)) {
-      investment = _nextInvestmentByPair[entryKey]!;
-      logger.log(
-        'RECYCLE $symbol: using reinvested amount $investment (old + P/L)',
-      );
-    }
-
-    if (_sessionRetiredPairs.contains(symbol)) {
-      logger.log(
-        'SKIP $symbol: retired (removed from Red list) - no new grid trade',
-      );
-      return;
-    }
-
-    final existing = _appGridForKey(key, category);
-
-    // --- Close on recycle/flip (Worm10 decision table) ---------------------
-    final entry = _openEntryByPair[entryKey];
-    if (existing != null && entry != null && confirmedEvent != null) {
-      final decision = worm10DecisionFor(
-        tradeDirectionOf(entry.direction),
-        confirmedEvent.kind,
-      );
-      // Â§4 of the user's spec: ignore a recycle/flip if it's literally the
-      // SAME event (type+time) that opened the current trade - otherwise
-      // the latest event, re-read every cycle until something newer prints,
-      // would close-then-reopen the exact same bot forever.
-      final isSameOpeningEvent = entry.openedBy(confirmedEvent);
-      // tradingMT5's Update: a same-direction signal on a genuinely newer bar
-      // than both the opening event and the Update already recorded.
-      if (decision.action == Worm10Action.update &&
-          !isSameOpeningEvent &&
-          confirmedEvent.time > entry.entryTime) {
-        final at = DateTime.fromMillisecondsSinceEpoch(
-          confirmedEvent.time * 1000,
-        );
-        final rec = entrySignalStore.recordFor(existing.buOrderId);
-        if (rec != null && rec.update?.at != at) {
-          entrySignalStore.recordUpdate(
-            existing.buOrderId,
-            at: at,
-            type: confirmedEvent.kind.name,
-          );
-          logger.log(
-            'WORM10 UPDATE $symbol: ${confirmedEvent.kind.name}@${confirmedEvent.time} '
-            '(same direction as the running bot).',
-          );
-        }
-      }
-      final actsOnClose =
-          decision.action == Worm10Action.recycle ||
-          decision.action == Worm10Action.flip;
-      // CRITICAL - same defense-in-depth the old opposite-signal check
-      // had (`last.time > entry.entryTime`): the confirmed event's own
-      // time must genuinely be newer than this trade's entry, never just
-      // "not identical" - guards against ever acting on a stale/regressed
-      // read, exactly the class of bug the user warned about for the
-      // retroactive audit ("make sure the data it reads... is fresh,
-      // before acting").
-      final flip =
-          actsOnClose &&
-              (fromAudit ||
-                  (!isSameOpeningEvent &&
-                      confirmedEvent.time > entry.entryTime))
-          ? confirmedEvent
-          : null;
-      // Stop Loss Lock override REMOVED 2026-09-25, per the user's exact
-      // spec reworking the primary open/close signal rule: a tagged pair's
-      // running bot can now close on a confirmed recycle/flip too, exactly
-      // like an untagged one - it's no longer restricted to only ending
-      // via Pionex's own real TP/SL. Stop Loss Lock's OWN separate
-      // behavior (no SL protection below +100% P&L, its own faster
-      // reversal-signal check that locks a tighter SL, the +300%
-      // investment ratchet) is untouched and keeps running independently -
-      // this just means the bot ALSO has a live exit path via the normal
-      // decision rule now, on top of that.
-      if (flip != null && tradingPaused) {
-        // Per the user (2026-09-05): Check Now must still run its
-        // informational scan while Auto is paused, but Auto-off's own rule
-        // ("won't open or close anything new until turned back on") still
-        // applies to the actual action - only the scan/report bypasses
-        // pause, never a real Pionex close. Auto-checkup's own separate
-        // Last-only watch (which DOES close while paused) never sets this
-        // flag, so that exception is untouched.
-        logger.log(
-          'WORM10 ${decision.action.name.toUpperCase()} $symbol: confirmed but Auto is paused - not closing (informational only).',
-        );
-      } else if (flip != null) {
-        final entryId = entry.buOrderId;
-        final activeId = existing.buOrderId;
-        if (entryId == null ||
-            entryId != activeId ||
-            !createdBots.isAppInitiated(entryId)) {
-          logger.log(
-            'WORM10 ${decision.action.name.toUpperCase()} $symbol: REFUSING to close - bot id mismatch OR bot not app-initiated. '
-            'recorded entry buOrderId=$entryId vs active grid buOrderId=$activeId.',
-          );
-          brain.recordTrade({
-            'type': 'grid-close',
-            'pair': symbol,
-            'status': 'id-mismatch-refused',
-            'entryBuOrderId': entryId,
-            'activeBuOrderId': activeId,
-          });
-          return;
-        }
-        // Â§4: a recycle only goes ahead if the reopen is allowed - closing a
-        // right-way trade that can't be replaced just realizes its P&L. A flip
-        // isn't gated this way: closing a wrong-way trade is still right even
-        // if the new side can't open.
-        if (decision.action == Worm10Action.recycle) {
-          final gate = risk.gate(
-            'buy',
-            symbol,
-            category,
-            replacingOne: true,
-          );
-          final blockedBy = createBlocked
-              ? 'new opens are blocked for this pair'
-              : retired.isRetiredBase(base, category)
-              ? 'the pair is retired (Last)'
-              : gate.allowed
-              ? null
-              : gate.reason;
-          if (blockedBy != null) {
-            logger.log(
-              'WORM10 RECYCLE $symbol: skipped - keeping the running trade, its reopen would be blocked: $blockedBy.',
-            );
-            return;
-          }
-        }
-        // No close without a readable price range: the reopen needs one, and a
-        // failed read here is often the sign of a chart in a bad state.
-        if (await _readZigzagLines(
-              symbol,
-              resolution: category.rangeResolution,
-            ) ==
-            null) {
-          logger.log(
-            'WORM10 ${decision.action.name.toUpperCase()} $symbol: could not read the ${category.rangeResolution} price range - not closing this cycle.',
-          );
-          return;
-        }
-        logger.log(
-          'WORM10 ${decision.action.name.toUpperCase()} $symbol: entered ${entry.direction.wireValue} at t=${entry.entryTime} - closing grid buOrderId=$entryId',
-        );
-        var closed = false;
-        // Worm10Event carries no price (pure indicator-plot derivation,
-        // see `Worm10Bar`'s doc) - a live ticker read stands in for the
-        // old chart-signal price wherever an exit price is recorded below.
-        final exitPrice = await pionex.getTickerPrice('${base}_USDT_PERP');
-        // Voice-alert trigger (2026-09-17, per the user) - the mirror of
-        // the start trigger above: this base has a real running grid
-        // (existing != null && entry != null, checked above), the pause
-        // and id-mismatch refusal checks just passed, so the app is
-        // genuinely about to close it. Fired before the actual
-        // cancelFuturesGrid call, same "don't wait on Pionex" rationale.
-        // Gated through `_shouldAnnounceSignal` (2026-09-20 fix) so this
-        // never double-speaks alongside `_announceChartSignalIfFresh`,
-        // which may have already announced this exact signal moments
-        // earlier in the same pass, purely from the chart.
-        if (_shouldAnnounceSignal(entryKey, flip.time)) {
-          storage.appendJsonl(
-            storage.tradeStartEventsFile,
-            TradeStartEvent(
-              id: BotHistoryEntry.newId(),
-              ts: DateTime.now(),
-              kind: TradeTriggerKind.stop,
-              base: base,
-              direction: entry.direction,
-              buOrderId: entryId,
-              category: category,
-            ).toJson(),
-          );
-        }
-        if (!pionex.available) {
-          logger.log(
-            '[NO PIONEX] Would close grid $key, but Pionex isn\'t configured (buOrderId=$entryId)',
-          );
-          brain.recordTrade({
-            'type': 'grid-close',
-            'pair': symbol,
-            'status': 'confirm',
-            'buOrderId': entryId,
-          });
-          _openEntryByPair.remove(entryKey);
-        } else {
-          // Pionex's own actual + extra margin, read just before the close
-          // (per the user, 2026-11-15): the user may have taken margin out on
-          // Pionex by hand, so the app's open-time figure is not the fact.
-          final liveTotal = await _livePionexTotalInvestment(entryId, existing);
-          try {
-            await pionex.cancelFuturesGrid(buOrderId: entryId);
-            createdBots.forgetBot(entryId);
-            botCategories.forget(entryId);
-            tpSlRatchet.forget(entryId);
-            stopLossLockState.forget(entryId);
-            _stopLossLockSlCleared.remove(entryId);
-            // REVERTED (2026-09-10, per the user - recycle-reopen
-            // restored): see the matching reconciliation-path comment in
-            // _refreshActiveGrids for the full explanation. Only an
-            // explicit "Last" retirement removes a base from its category's
-            // auto-managed list now - an ordinary opposite-signal close
-            // stays on the list on purpose, so the next auto-checkup pass
-            // can reopen it in the new direction using the recycled
-            // investment set just below (`_nextInvestmentByPair`).
-            if (retired.isRetiredBase(base, category)) {
-              autoManagedByCategory[category]!.removeBase(base);
-            }
-            _activeGridsById.remove(entryId);
-            risk.closePosition(symbol, category);
-            final oldInvestment = liveTotal ?? entry.investment;
-            if (liveTotal != null &&
-                (liveTotal - entry.investment).abs() >= 0.01) {
-              logger.log(
-                'RECYCLE $symbol: Pionex shows actual+extra=$liveTotal, app had '
-                '${entry.investment} - using Pionex\'s figure.',
-              );
-            }
-            double? recycled;
-            double? pnl;
-            final returned = await _returnedOnClose(entryId);
-            if (returned != null) {
-              recycled = _roundTo2dp(returned);
-              _nextInvestmentByPair[entryKey] = recycled;
-              _persistPendingInvestment(base, category, recycled);
-              logger.log(
-                'RECYCLE $symbol: grid $entryId closed - Pionex returned '
-                '$returned USDT to the free balance (app record was '
-                '$oldInvestment + P/L) - next investment=$recycled',
-              );
-            } else try {
-              // Settled-poll (see _getSettledGridPnl's doc) - confirmed
-              // live (2026-09-19) this immediate read used to feed the
-              // recycle math a pre-settlement figure that Pionex later
-              // corrected (a real ADA bot: -0.0147 read here vs. +0.2287
-              // once actually settled), silently baking the wrong amount
-              // into the next bot's real investment with no way to fix it
-              // after the fact.
-              pnl = await _getSettledGridPnl(entryId);
-              if (pnl != null) {
-                // Bug fixed 2026-09-10, live (76 consecutive rejections
-                // logged for GALAUSDT/HBARUSDT before this): Pionex rejects
-                // `quoteInvestment` with more than 2 decimal places
-                // ("quote_investment not match spending precision"), but
-                // `old + P/L` is full floating-point precision and almost
-                // never lands on a clean 2-decimal number. Rounding here
-                // means every reopen attempt from here on sends a value
-                // Pionex will actually accept - this bug was invisible
-                // until the earlier fix on the same recycled-investment
-                // path this session (discarding the value before use) was
-                // itself fixed, which let the real recycled amount reach
-                // Pionex for the first time.
-                recycled = _roundTo2dp(
-                  (oldInvestment + pnl).clamp(0, double.infinity),
-                );
-                _nextInvestmentByPair[entryKey] = recycled;
-                _persistPendingInvestment(base, category, recycled);
-                logger.log(
-                  'RECYCLE $symbol: grid $entryId closed with P/L=$pnl USDT - next investment=$recycled',
-                );
-              } else {
-                final fallback = _roundTo2dp(oldInvestment);
-                _nextInvestmentByPair[entryKey] = fallback;
-                _persistPendingInvestment(base, category, fallback);
-              }
-            } catch (e) {
-              logger.log(
-                'RECYCLE $symbol: P/L lookup failed ($e) - keeping old investment $oldInvestment',
-              );
-              final fallback = _roundTo2dp(oldInvestment);
-              _nextInvestmentByPair[entryKey] = fallback;
-              _persistPendingInvestment(base, category, fallback);
-            }
-            // REVERTED 2026-09-13, per the user: "since the technique is
-            // buy/sell flipping.. there is no need for any delay" - the
-            // BUY/SELL signal is a flip/state-machine, so the opposite
-            // signal that just caused THIS close already IS the fresh
-            // signal for the next open in that direction; waiting for yet
-            // another one on top of it was pure, unneeded delay. Auto-
-            // recycled bots open immediately again, on the spot, exactly
-            // like before the fresh-signal-wait detour - only an explicit
-            // Start still gates on a genuinely new signal (and only
-            // conditionally now - see the open-decision block).
-            _openEntryByPair.remove(entryKey);
-            brain.recordTrade({
-              'type': 'grid-close',
-              'pair': symbol,
-              'status': 'closed',
-              'buOrderId': entryId,
-              'recycledInvestment': recycled,
-            });
-            brain.appendExperience(
-              'Closed ${entry.direction.wireValue} futures grid on $symbol on '
-              'Worm10 ${decision.action.name} (${flip.kind.name}@${flip.time}) at $exitPrice',
-            );
-            // Entry-signal record: this is the ONE close path with a real
-            // confirmed event on hand (2026-09-26, per the user - see
-            // `EntrySignalStore`'s doc). Recorded before building the
-            // history entry so `recordFor` below already has both ends.
-            // `zone`/`value` stay permanently null under Worm10 (same as
-            // they already were under worm_9_26's later revisions) - a
-            // Worm10Event carries no RSI-zone/price fields at all.
-            entrySignalStore.recordClose(
-              entryId,
-              // TradingView's own bar time (2026-09-26, per the user:
-              // "time stamp for signals should be according to trading
-              // view timing not according to my laptop") - NOT
-              // DateTime.now(), which is whenever the engine happened to
-              // notice/process it, seconds or minutes after the signal
-              // actually appeared on the chart.
-              at: DateTime.fromMillisecondsSinceEpoch(flip.time * 1000),
-              type: flip.kind.name,
-              zone: null,
-              value: null,
-            );
-            final entrySignal = entrySignalStore.recordFor(entryId);
-            entrySignalStore.forget(entryId);
-            _recordHistory(
-              BotHistoryEntry(
-                id: BotHistoryEntry.newId(),
-                ts: DateTime.now(),
-                kind: BotHistoryKind.terminated,
-                pairKey: key,
-                base: base,
-                buOrderId: entryId,
-                category: category,
-                direction: entry.direction,
-                entryPrice: entry.entryPrice,
-                exitPrice: exitPrice,
-                initialInvestment: entry.investment,
-                realizedProfit: pnl,
-                startTime: DateTime.fromMillisecondsSinceEpoch(
-                  entry.entryTime * 1000,
-                ),
-                endTime: DateTime.now(),
-                detail: _withTerminationContext(
-                  'Closed automatically on Worm10 ${decision.action.name} (${flip.kind.name}).',
-                  base,
-                  category,
-                  realizedProfit: pnl,
-                ),
-                openSignalType: entrySignal?.open.type,
-                openSignalZone: entrySignal?.open.zone,
-                openSignalValue: entrySignal?.open.value,
-                openSignalAt: entrySignal?.open.at,
-                closeSignalType: entrySignal?.close?.type,
-                closeSignalZone: entrySignal?.close?.zone,
-                closeSignalValue: entrySignal?.close?.value,
-                closeSignalAt: entrySignal?.close?.at,
-                stopReason: 'close_signal',
-              ),
-            );
-            closed = true;
-          } catch (e) {
-            logger.log('GRID CLOSE FAILED $symbol: $e');
-          }
-        }
-        // Reopen on the spot (Â§4: a recycle or flip is a close AND an open).
-        // This can't wait for a later cycle: a flip on a bare zigzag wouldn't
-        // open from flat by itself.
-        if (closed && !retired.isRetiredBase(base, category)) {
-          await _manageGridPair(
-            pair,
-            flip,
-            checkNowTriggered: checkNowTriggered,
-            createBlocked: createBlocked,
-            tradingPaused: tradingPaused,
-            category: category,
-            bypassFreshSignalGate: true,
-            forcedDirection: decision.resultDirection == TradeDirection.long
-                ? GridDirection.long
-                : GridDirection.short,
-          );
-        }
-        return;
-      }
-    }
-
-    if (existing != null) {
-      logger.log(
-        'GRID ALREADY RUNNING $key: app grid buOrderId=${existing.buOrderId} - holding',
-      );
-      _adoptOpenEntryIfNeeded(existing, entryKey, base, category);
-      final runningEntry = RunningBotCheck(
-        symbol: symbol,
-        base: base,
-        buOrderId: existing.buOrderId,
-        botDirection: existing.trend ?? GridDirection.long,
-        latestEventType: confirmedEvent?.kind,
-      );
-      _runningBotsReportEntries.add(runningEntry);
-      _mergeRunningBotsEntry(runningEntry);
-      // Per the user (2026-09-11): "next trade show all red list items...
-      // next trade has nothing to do with auto trade list and nothing to
-      // do with manual bots" - Next Trade is now a pure market snapshot of
-      // every red-list pair, completely independent of whether a bot
-      // happens to be running for it. Previously removed this (base,
-      // category)'s row entirely the moment a grid was found running -
-      // now falls through to the SAME preview-building logic below every
-      // other pair gets, so the row keeps showing real, live data. The
-      // GUI's existing `blocked`/yellow-knob treatment (driven by
-      // `status.grids.appRunning`, unchanged) already marks it
-      // unselectable - and the real safety net is the independent
-      // `existing != null` re-check right before the actual create call
-      // further down (mirrors the createBlocked re-check already there) -
-      // a duplicate grid can never actually be opened for this exact
-      // (base, category) no matter what this preview shows or what gets
-      // selected.
-    }
-    final manualExisting = _manualGridForKey(key);
-    if (manualExisting != null) {
-      logger.log(
-        'GRID ALREADY RUNNING $key: MANUAL grid buOrderId=${manualExisting.buOrderId} present - app will open its own grid, not touch the manual one',
-      );
-    }
-
-    // createBlocked is deliberately NOT checked here - a pair outside the
-    // active selection should still show up in the Next Trade report with
-    // its live preview, just never actually get opened. The real block is
-    // the unconditional re-check right before the actual create call
-    // further down.
-
-    // --- New entry, driven by the confirmed Worm10 event -------------------
-    // Replaces the entire old worm_9_26-era "fresh entry signal wait +
-    // auto-ignite after one cycle" subsystem (per the user's explicit
-    // "Replace it entirely" answer) - `confirmedEvent` has already passed
-    // the caller's full confirm+wait gate
-    // (`_confirmedWorm10Event`) before this function ever runs, so there is
-    // no separate waiting/baseline bookkeeping left to do here at all.
-    if (confirmedEvent == null) {
-      logger.log('SKIP $symbol[${category.label}]: no confirmed Worm10 event yet');
-      // Waiting for a signal is not a failed open - no strike (per the user,
-      // 2026-11-08: Waiting waits for the hybrid decision).
-      _lastCreateSkipReason = 'waiting for the hybrid decision';
-      return;
-    }
-
-    // tradingMT5's open-from-flat rule, unchanged: only a case-1 event opens a
-    // flat pair; an ignited pair (Ignite / SL re-ignite) also opens on a bare
-    // zigzag, in that event's direction (worm10DecisionWithIgnite).
-    final openDecision = worm10DecisionWithIgnite(
-      null,
-      confirmedEvent.kind,
-      ignited: bypassFreshSignalGate,
-    );
-    if (openDecision.action != Worm10Action.openFresh) {
-      logger.log(
-        'SKIP $symbol[${category.label}]: confirmed event '
-        '${confirmedEvent.kind.name}@${confirmedEvent.time} does not open '
-        '(no running trade yet - a bare zigzag never opens on its own).',
-      );
-      _lastCreateSkipReason = 'waiting for the hybrid decision';
-      return;
-    }
-    if (bypassFreshSignalGate) {
-      logger.log(
-        'IGNITE $symbol[${category.label}]: opening on the current signal '
-        '${confirmedEvent.kind.name}@${confirmedEvent.time}.',
-      );
-    }
-    final direction =
-        forcedDirection ?? gridDirectionOf(openDecision.resultDirection!);
-
-    final already = _openEntryByPair[entryKey];
-    if (already != null &&
-        already.entryTime == confirmedEvent.time &&
-        already.openEventType == confirmedEvent.kind &&
-        already.direction == direction)
-      return;
-
-    // REMOVED 2026-09-15, per the user: "the user can write what will be
-    // initial investment in next trade per each pair. remove minimum free
-    // balance." Used to refuse opening a genuinely new pair below a flat
-    // $10 free-balance floor - no longer needed now that investment per
-    // pair is always explicitly user-set, not a guessed default.
-
-    final lines = await _readZigzagLines(
-      symbol,
-      resolution: category.rangeResolution,
-    );
-    if (lines == null) {
-      logger.log(
-        'SKIP $symbol: could not read ${category.rangeResolution} chart data (MSB/OB range) - skipping',
-      );
-      return;
-    }
-    final zigzag = detectZigzagRange(
-      lines,
-      swingCount: config.technique.rangeSwingCount,
-    );
-    if (zigzag != null) {
-      logger.log(
-        'RANGE $symbol: MSB/OB zigzag -> top=${zigzag.top} bottom=${zigzag.bottom} (${zigzag.pivotCount} pivots)',
-      );
-    }
-    if (zigzag == null || !zigzag.isValid) {
-      logger.log(
-        'SKIP $symbol: no price range (top/bottom) from Daily MSB/OB zigzag (last ${config.technique.rangeSwingCount} pivots) - skipping',
-      );
-      return;
-    }
-    // "1 million sure" rule for the RANGE too (2026-09-27, per the user's
-    // own standing rule) - unlike the signal (guarded by its own 3-read
-    // confirmation inside `_checkBuySellOnPair`), this range feeds directly
-    // into the grid's real top/bottom (and therefore its real stop-loss)
-    // and previously had NO re-read confirmation at all beyond a bare
-    // finite/top>bottom sanity check - a wildly wrong-but-technically-valid
-    // single read (e.g. a corrupted "0.99-1.70" range for a pair actually
-    // trading near $84,500 - a real, one-time corrupted read this rule was
-    // written specifically to catch, per the user) would have sailed
-    // straight through untouched. Same shape as the signal check: two more
-    // reads, 10 seconds apart, top AND bottom must match read #1 exactly,
-    // or the whole cycle is skipped rather than opening/closing on a
-    // shaky/unconfirmed range. Scoped to this real decision path only, not
-    // the read-only Check/Next-Trade preview (`_computeCategoryCheckPreview`) -
-    // nothing there risks real money, so it stays a single read.
-    for (var confirmAttempt = 1; confirmAttempt <= 2; confirmAttempt++) {
-      await Future<void>.delayed(const Duration(seconds: 10));
-      final confirmLines = await _readZigzagLines(
-        symbol,
-        resolution: category.rangeResolution,
-      );
-      final confirmZigzag = confirmLines == null
-          ? null
-          : detectZigzagRange(
-              confirmLines,
-              swingCount: config.technique.rangeSwingCount,
-            );
-      final agrees =
-          confirmZigzag != null &&
-          confirmZigzag.isValid &&
-          confirmZigzag.top == zigzag.top &&
-          confirmZigzag.bottom == zigzag.bottom;
-      if (!agrees) {
-        logger.log(
-          'RANGE FLICKER $symbol: read #1 top=${zigzag.top} bottom=${zigzag.bottom}, '
-          'read #${confirmAttempt + 1} '
-          '${confirmZigzag == null ? 'nothing/invalid' : 'top=${confirmZigzag.top} bottom=${confirmZigzag.bottom}'} '
-          '- disagreement, treating as unconfirmed this cycle.',
-          level: 'WARNING',
-        );
-        return;
-      }
-    }
-    // A fresh non-nullable binding: `range` gets reassigned later (widen /
-    // shrink-retry), which would otherwise make the analyzer drop the
-    // null-check promotion on `zigzag` across the closures below.
-    var range = zigzag;
-
-    final maxLev = await _maxLeverageFor(symbol);
-    if (maxLev == null) {
-      logger.log('SKIP $symbol: could not read max leverage from Pionex');
-      return;
-    }
-    final leverage = maxLev; // Always max, regardless of direction/market.
-
-    // Grid count and auto-reserve are BOTH just "ask Pionex what it will
-    // actually do before creating" (same pattern) - per the user's original
-    // spec (not the shipped heuristic): start at the floor and keep
-    // increasing the row count, using checkParams to confirm the investment
-    // still covers it, up to the highest row that validates. Folded into the
-    // SAME checkParams calls used for the auto-reserve split, since a
-    // successful checkParams response for a given row already carries that
-    // row's actual/reserve breakdown - no need for a second round-trip.
-    // Per the user (2026-09-04): auto-reserve is mandatory for every trade,
-    // not a config-toggleable option - previously this could evaluate to
-    // false depending on config.json/per-pair settings, which contradicted
-    // that. Always true now, full stop.
-    const autoReserve = true;
-    final isDryRun = !pionex.available;
-
-    double trigger;
-    LiquidationLevels lvl;
-    // Fallback target for the create/retry loop below (2026-09-14, per the
-    // user's explicit spec) - only meaningful when a liquidation shift was
-    // actually applied; otherwise unused.
-    var naturalTop = range.top;
-    var naturalBottom = range.bottom;
-    // Diagnostic only (2026-09-14, per an external review of the
-    // BOT_INTERNAL_ERROR investigation) - tracked across every
-    // checkFuturesGrid/getBalance call in this function's remaining flow so
-    // the eventual create attempt can log how stale each is, to compare a
-    // future success against the failures immediately around it (per the
-    // review: "record the time gap between checkParams success and create"
-    // and "free USDT before create").
-    var lastCheckParamsAt = DateTime.now();
-    double? lastKnownFreeUsdt;
-    // Set when no safe starting-position range existed and the bot opens
-    // with its normal range (see START POSITION below).
-    var openedWithoutStartPosition = false;
-
-    if (isDryRun || existing != null) {
-      // No live probing for a preview-only pass (see the 2026-09-11 note
-      // further down, same reasoning) - the old chart-only 60/40 model is
-      // fine here, it's never what actually opens anything. A Worm10Event
-      // carries no price (pure indicator-plot derivation) - the public,
-      // unauthenticated ticker endpoint works regardless of `isDryRun`
-      // (never requires API keys), falling back to the range's own
-      // midpoint only if even that is unreachable.
-      trigger =
-          await pionex.getTickerPrice('${base}_USDT_PERP') ??
-          (range.top + range.bottom) / 2;
-      lvl = computeLiquidationLevels(
-        top: range.top,
-        bottom: range.bottom,
-        entry: trigger,
-        direction: direction,
-      );
-      if (lvl.widenApplied) {
-        range = range.copyWith(top: lvl.gridTop, bottom: lvl.gridBottom);
-      }
-    } else {
-      // Pionex account-tier limit (2026-09-16, per the user, confirmed
-      // live via Pionex's own "Creation failed" dialog when manually
-      // trying to open BCHUSDT with the app's exact parameters): once an
-      // account holds more than 20 total bots (manual + app, shared
-      // across futures/COIN-M/margin grids), Pionex requires every NEW
-      // bot's investment to exceed $50 - a real, hard Pionex-side wall,
-      // not anything in this app's own math. This almost certainly
-      // explains several of today's generic BOT_INTERNAL_ERROR/refusal
-      // incidents that were previously attributed to transient Pionex
-      // flakiness or per-pair margin math alone. Refused cleanly here,
-      // before spending a real checkParams/create round-trip on an
-      // attempt that was never going to pass - covers both automatic
-      // waiting-engine opens and a manual Ignite/Start (whose result
-      // message already surfaces `_lastCreateSkipReason` straight to the
-      // GUI via the existing snackbar path, no new UI wiring needed for
-      // this first pass).
-      final wouldBeBotNumber = _activeGridsById.length + 1;
-      const pionexTierThreshold = 20;
-      const pionexTierMinInvestment = 50.0;
-      if (wouldBeBotNumber > pionexTierThreshold &&
-          investment <= pionexTierMinInvestment) {
-        _lastCreateSkipReason =
-            'would be bot #$wouldBeBotNumber on this Pionex account - Pionex '
-            'requires investment over \$$pionexTierMinInvestment once an account '
-            'holds more than $pionexTierThreshold bots (current investment '
-            '\$$investment)';
-        logger.log(
-          'PIONEX TIER LIMIT $symbol: REFUSING to open - would be bot #$wouldBeBotNumber '
-          '(Pionex requires investment over \$$pionexTierMinInvestment once an account '
-          'holds more than $pionexTierThreshold bots) - current investment \$$investment.',
-          level: 'ERROR',
-        );
-        return;
-      }
-
-      // New 60/40 model (2026-09-14), per the user's explicit spec -
-      // replaces the chart-only widen above for every REAL open decision.
-      // Walked through live with the user: range 20-80 (span=60), entry=30,
-      // Pionex-reported liquidation=20 -> distance(30,20)=10 < 0.6*60=36 ->
-      // unsafe -> shift. See liquidation.dart's computeLiquidationShift doc
-      // for the full math and the worked-example verification.
-      // Bug fixed 2026-09-14, confirmed live (SOLUSDT, 2 real strikes):
-      // this used `futuresBase` ("SOL.PERP") instead of the bare `base`
-      // ("SOL"), producing a malformed ticker symbol ("SOL.PERP_USDT_PERP")
-      // - the API call itself didn't throw (logged "ok"), it just returned
-      // no usable price for an unknown symbol, so entryPrice always came
-      // back null and every real open refused itself. Same convention
-      // _tickerSymbol (engine_control_repository.dart) already uses.
-      final entryPrice = await pionex.getTickerPrice('${base}_USDT_PERP');
-      if (entryPrice == null) {
-        logger.log(
-          'SKIP $symbol: could not read current market price from Pionex - refusing to open without a real entry price.',
-        );
-        return;
-      }
-      trigger = entryPrice;
-
-      // Bug fixed 2026-09-18, live, real money (per the user, real BTC bot
-      // 9b6e139e...): this used to probe checkFuturesGrid with the RAW,
-      // unrounded zigzag top/bottom purely to fetch a real liquidation
-      // price for the 60/40 safety check below - Pionex rejected it
-      // outright with "top not match quote precision" whenever the pair's
-      // required precision was coarser than the raw pivot's decimals (a
-      // BTC pivot like 81258.01 needs whole-dollar rounding). The
-      // exception was caught and swallowed here, `computeLiquidationShift`
-      // was then called with `liquidationPrice: null`, which per its own
-      // doc comment "fails OPEN... proceeds with the natural range" - i.e.
-      // the ENTIRE safety check silently never ran, `stable=true`/
-      // `widenApplied=false` got logged even though nothing was actually
-      // verified. Real consequence: that BTC bot opened with top=81258
-      // only 1.47% away from its real reported liquidation price (82448)
-      // at 100x leverage - exactly the case this model exists to prevent,
-      // defeated by a precision mismatch in its own probe.
-      //
-      // Fixed by resolving quote precision FIRST via [_resolveQuotePrecision]
-      // (the same helper the row/investment probing below already uses,
-      // which tries 8 down to 0 decimals until Pionex accepts one) and
-      // reusing THAT SAME successful probe's own
-      // `estimateLiquidationPriceUp`/`...Down` as the real liquidation
-      // price - one precision-safe Pionex round trip instead of a separate
-      // precision-naive one that could fail independently. The later,
-      // now-redundant second `_resolveQuotePrecision` call further below
-      // (right before row probing) is removed - this range is already
-      // resolved and rounded by the time it reaches that point, in the
-      // common (non-widened) case with zero extra Pionex calls.
-      final resolved = await _resolveQuotePrecision(
-        futuresBase: futuresBase,
-        top: range.top,
-        bottom: range.bottom,
-        direction: direction,
-        leverage: leverage,
-        investment: investment.toString(),
-      );
-      if (resolved == null) {
-        logger.log(
-          'PRECISION $symbol: no top/bottom rounding from 8 down to 0 decimals was accepted by Pionex - refusing to open.',
-        );
-        return;
-      }
-      if (resolved.top != range.top || resolved.bottom != range.bottom) {
-        logger.log(
-          'PRECISION $symbol: Pionex requires coarser price precision - rounded top ${range.top} -> ${resolved.top}, bottom ${range.bottom} -> ${resolved.bottom}',
-        );
-        range = range.copyWith(top: resolved.top, bottom: resolved.bottom);
-      }
-
-      lvl = computeLiquidationShift(
-        top: range.top,
-        bottom: range.bottom,
-        entry: entryPrice,
-        liquidationPrice: resolved.liquidationPrice,
-        direction: direction,
-      );
-      if (lvl.widenApplied) {
-        logger.log(
-          'TP/SL $symbol: ${direction.wireValue} UNSAFE - entry $entryPrice is within 60% of Pionex\'s real liquidation price '
-          '${resolved.liquidationPrice ?? "?"} (span ${range.top - range.bottom}) - shifting range to [${lvl.gridBottom}..${lvl.gridTop}] (parallel shift, span unchanged)',
-        );
-        // The shift can push the bottom to (almost) zero when the entry
-        // sits close to liquidation (2026-11-17, live: SHIB shifted to
-        // 0.000000004, which rounds to 0 at Pionex's 8 decimals - Pionex
-        // answered "bottom must greater than 0" and it counted as a failed
-        // open, heading for retirement). That is a "not now" for this
-        // pair, not a failure: skip with a reason so no strike is counted.
-        if ((lvl.gridBottom * 1e8).round() < 1) {
-          _lastCreateSkipReason =
-              'too close to liquidation - the safe range would need a bottom of 0';
-          logger.log(
-            'TP/SL $symbol: the shifted range bottom (${lvl.gridBottom}) rounds to 0 - '
-            'not opening now; it will try again on the next check (not a strike).',
-          );
-          return;
-        }
-        range = range.copyWith(top: lvl.gridTop, bottom: lvl.gridBottom);
-        // The widened edges are fresh floating-point arithmetic, not
-        // necessarily still at the precision Pionex just accepted above -
-        // re-resolve only in this (rarer) branch, never in the common
-        // stable case.
-        final rewidened = await _resolveQuotePrecision(
-          futuresBase: futuresBase,
-          top: range.top,
-          bottom: range.bottom,
-          direction: direction,
-          leverage: leverage,
-          investment: investment.toString(),
-        );
-        if (rewidened == null) {
-          logger.log(
-            'PRECISION $symbol: widened range had no accepted top/bottom rounding from 8 down to 0 decimals - refusing to open.',
-          );
-          return;
-        }
-        if (rewidened.bottom <= 0) {
-          _lastCreateSkipReason =
-              'too close to liquidation - the safe range would need a bottom of 0';
-          logger.log(
-            'TP/SL $symbol: the shifted range bottom rounded to ${rewidened.bottom} - '
-            'not opening now; it will try again on the next check (not a strike).',
-          );
-          return;
-        }
-        range = range.copyWith(top: rewidened.top, bottom: rewidened.bottom);
-      }
-    }
-    // Bug fixed 2026-09-16, per the user ("what readings you got from
-    // trading view on what candle"): the event's own candle time was read
-    // into memory but never logged or persisted anywhere, so there was no
-    // way to answer "which candle triggered this" after the fact. Logged
-    // here (fires on every preview AND every real open decision) as both
-    // the raw epoch (matches latestBarTime/candle-gate values elsewhere in
-    // this file) and a readable UTC timestamp.
-    final eventCandleUtc = DateTime.fromMillisecondsSinceEpoch(
-      confirmedEvent.time * 1000,
-      isUtc: true,
-    ).toIso8601String();
-    logger.log(
-      'TP/SL $symbol: ${direction.wireValue} entry=$trigger grid range [${range.bottom}..${range.top}] '
-      'stable=${lvl.stable} -> TP=${lvl.takeProfitPrice} SL=${lvl.stopLossPrice} '
-      '(event: ${confirmedEvent.kind.name}@${confirmedEvent.time} / $eventCandleUtc)',
-    );
-
-    int row;
-    var quoteInvestment = investment.toString();
-    String? extraMargin;
-    double? liquidationPreview;
-
-    // Per the user (2026-09-11): once an already-running (base, category)
-    // stopped early-returning above and started falling through to build a
-    // real Next Trade preview too, this expensive real Pionex probe
-    // (multiple checkFuturesGrid round trips + a balance read) started
-    // running for it EVERY single pass - Check Now AND the continuous 1m
-    // auto-checkup alike - even though the guard further down guarantees
-    // no real grid will ever be created for it regardless of what this
-    // probe finds. Live symptom: the exact same "AUTO-RESERVE ...
-    // REFUSING" line repeating for every one of a dozen already-running
-    // pairs, every cycle, forever - wasted Pionex API load plus needless
-    // noise, not a new financial risk (the actual duplicate-create guard
-    // was never the problem), but real enough to fix. Skips the probe the
-    // same way dry-run already does (a rough row estimate, no
-    // actualInvestment/extraMargin/liquidationPrice - the report shows
-    // "â€”" for those, exactly like it already does whenever they're null)
-    // - this pair's range/direction/TP/SL preview above is still fully
-    // real and free (computed from data already on hand), just not the
-    // Pionex-side investment split, which is meaningless here anyway.
-    if (isDryRun || existing != null) {
-      // No live checkParams probing in dry-run/confirm mode for the actual
-      // create decision (matches the original's validate_with_checkparams
-      // gate, off by default) - this is a rough estimate for the log/decision
-      // record only. The Last Report preview below runs its own probe
-      // regardless, since checkParams is a Pionex-side dry-run validation
-      // call that never creates anything - safe even though the engine
-      // itself won't act on this pair while in confirm mode.
-      row = (investment / 10).round().clamp(
-        config.technique.minGrids,
-        config.technique.effectiveMaxGrids,
-      );
-    } else {
-      // Precision was already resolved above, before the liquidation-shift
-      // decision (2026-09-18 fix) - `range` here is guaranteed to already
-      // be at an accepted Pionex precision (the stable case reuses the
-      // first `_resolveQuotePrecision` call's rounding directly; the
-      // widened case was re-resolved after the shift), so no second
-      // resolution pass is needed here.
-      Map<String, dynamic>? probeResponse;
-      // Captures Pionex's own real minimum-investment number the moment a
-      // probe/retry attempt below is rejected specifically for that reason
-      // (2026-09-24, per the user - see `_pionexMinInvestmentHint`'s doc).
-      // Deliberately just the LAST one seen - row/investment don't change
-      // between the probe and its retry, so there's only ever one real
-      // number to report regardless of which attempt happened to capture it.
-      String? minInvestmentHint;
-      try {
-        row = await probeMaxGridCount(
-          minGrids: config.technique.minGrids,
-          maxGrids: config.technique.effectiveMaxGrids,
-          checkRowValid: (candidate) async {
-            try {
-              final resp = await pionex.checkFuturesGrid(
-                base: futuresBase,
-                quote: 'USDT',
-                buOrderData: {
-                  'top': range.top.toString(),
-                  'bottom': range.bottom.toString(),
-                  'row': candidate,
-                  'grid_type': 'arithmetic',
-                  'trend': direction.wireValue,
-                  'leverage': leverage,
-                  'quoteInvestment': investment.toString(),
-                  if (autoReserve) 'extraMargin': true,
-                },
-              );
-              probeResponse = resp;
-              return true;
-            } on RateLimitException {
-              rethrow; // abort the whole probe sequence, not just this row
-            } catch (e) {
-              // Bug fixed 2026-09-09: was silent - see the identical fix in
-              // _computeCategoryCheckPreview for the full reasoning. This
-              // is the REAL-OPEN decision path, so a candidate rejected
-              // here for a non-obvious reason is exactly what silently
-              // produced "no actual investment/extra margin" with zero
-              // trace of why.
-              minInvestmentHint = _pionexMinInvestmentHint(e) ?? minInvestmentHint;
-              logger.log(
-                'AUTO-RESERVE $symbol[${category.label}]: row=$candidate rejected by Pionex checkFuturesGrid: $e',
-              );
-              return false;
-            }
-          },
-        );
-      } on RateLimitException catch (e) {
-        logger.log(
-          'RATE LIMITED $symbol: Pionex asked us to back off${e.retryAfter != null ? ' (retry after ${e.retryAfter!.inSeconds}s)' : ''} '
-          '- abandoning grid-count probing for this pair this cycle rather than sending more requests into the limit.',
-          level: 'ERROR',
-        );
-        return;
-      }
-      liquidationPreview = direction == GridDirection.long
-          ? double.tryParse('${probeResponse?['estimateLiquidationPriceDown']}')
-          : double.tryParse('${probeResponse?['estimateLiquidationPriceUp']}');
-      logger.log(
-        'GRID COUNT $symbol: probed via checkParams -> row=$row (investment=$investment)',
-      );
-
-      // Starting-position rule (2026-11-17, per the user - general, every
-      // pair and direction; see [startingPositionShift]): a range with no
-      // inner grid line on the position side of the entry opens with no
-      // position and never trades. Shift it (same width) so it does, as
-      // long as the shifted range still passes the 60/40 liquidation rule;
-      // otherwise skip this check (not a strike) and try again later.
-      final startShift = startingPositionShift(
-        top: range.top,
-        bottom: range.bottom,
-        entry: trigger,
-        rows: row,
-        direction: direction,
-      );
-      if (startShift != null) {
-        // No safe shifted range -> open with the normal range anyway
-        // (2026-11-18, per the user: a sure signal must still open; the app
-        // decides). The bot may sit at P&L 0 until price reaches its first
-        // grid line, and the no-position backstop leaves it alone.
-        String? noShiftWhy;
-        final shifted = (startShift.bottom * 1e8).round() < 1
-            ? null
-            : await _resolveQuotePrecision(
-                futuresBase: futuresBase,
-                top: startShift.top,
-                bottom: startShift.bottom,
-                direction: direction,
-                leverage: leverage,
-                investment: investment.toString(),
-              );
-        lastCheckParamsAt = DateTime.now();
-        if ((startShift.bottom * 1e8).round() < 1) {
-          noShiftWhy = 'the shifted bottom would be 0';
-        } else if (shifted == null || shifted.bottom <= 0) {
-          noShiftWhy = 'Pionex accepted no rounding of the shifted range';
-        } else if (startingPositionShift(
-              top: shifted.top,
-              bottom: shifted.bottom,
-              entry: trigger,
-              rows: row,
-              direction: direction,
-            ) !=
-            null) {
-          noShiftWhy = 'rounding moved the shifted range back';
-        } else if (shifted.liquidationPrice != null &&
-            (trigger - shifted.liquidationPrice!).abs() <
-                stableLiquidationFraction * (shifted.top - shifted.bottom)) {
-          noShiftWhy =
-              'the shifted range [${shifted.bottom}..${shifted.top}] would put the '
-              'entry within 60% of liquidation (${shifted.liquidationPrice})';
-        }
-        if (noShiftWhy != null) {
-          openedWithoutStartPosition = true;
-          logger.log(
-            'START POSITION $symbol: entry $trigger has no inner grid line on the '
-            '${direction.wireValue} side of [${range.bottom}..${range.top}] ($row rows) - '
-            '$noShiftWhy; opening with this normal range anyway (it may show P&L 0 '
-            'until price reaches its first grid line).',
-          );
-        } else {
-        final liq = shifted!.liquidationPrice;
-        logger.log(
-          'START POSITION $symbol: entry $trigger had no inner grid line on the '
-          '${direction.wireValue} side of [${range.bottom}..${range.top}] ($row rows) - '
-          'shifted the range to [${shifted.bottom}..${shifted.top}] (same width) so the '
-          'bot opens with a position.',
-        );
-        range = range.copyWith(top: shifted.top, bottom: shifted.bottom);
-        // The create retry's "natural range" fallback must not undo this.
-        naturalTop = range.top;
-        naturalBottom = range.bottom;
-        lvl = computeLiquidationShift(
-          top: range.top,
-          bottom: range.bottom,
-          entry: trigger,
-          liquidationPrice: liq,
-          direction: direction,
-        );
-        if (liq != null) liquidationPreview = liq;
-        // The split below must be probed for the new range.
-        probeResponse = null;
-        }
-      }
-
-      if (autoReserve) {
-        var splitResponse = probeResponse;
-        if (splitResponse == null) {
-          // Even the floor row never validated during probing - try once
-          // more directly, just to still attempt a split for the record.
-          try {
-            splitResponse = await pionex.checkFuturesGrid(
-              base: futuresBase,
-              quote: 'USDT',
-              buOrderData: {
-                'top': range.top.toString(),
-                'bottom': range.bottom.toString(),
-                'row': row,
-                'grid_type': 'arithmetic',
-                'trend': direction.wireValue,
-                'leverage': leverage,
-                'quoteInvestment': investment.toString(),
-                'extraMargin': true,
-              },
-            );
-            lastCheckParamsAt = DateTime.now();
-          } on RateLimitException catch (e) {
-            logger.log(
-              'RATE LIMITED $symbol: backing off auto-reserve split${e.retryAfter != null ? ' (retry after ${e.retryAfter!.inSeconds}s)' : ''} '
-              '- refusing to open without a confirmed split this cycle.',
-              level: 'ERROR',
-            );
-          } catch (e) {
-            minInvestmentHint = _pionexMinInvestmentHint(e) ?? minInvestmentHint;
-            logger.log(
-              'AUTO-RESERVE $symbol checkParams failed ($e) - refusing to open without a confirmed investment/reserve split from Pionex.',
-            );
-          }
-        }
-        // Per the user (2026-09-04, live account): NEVER silently fall back
-        // to the full flat investment when Pionex didn't actually confirm a
-        // split - that's real money going in unsized. If splitResponse is
-        // still null here, or its numbers don't parse to something usable,
-        // refuse to open this pair this cycle rather than guess.
-        var confirmedSplit = false;
-        if (splitResponse != null) {
-          final firstActual = double.tryParse(
-            '${splitResponse['estimateInvestment']}',
-          );
-          final reserve = double.tryParse(
-            '${splitResponse['estimateExtraMargin']}',
-          );
-          if (firstActual != null &&
-              firstActual > 0 &&
-              reserve != null &&
-              reserve >= 0) {
-            var actual = firstActual;
-            var total = actual + reserve;
-            double free = double.infinity;
-            try {
-              free = (await pionex.getBalance('USDT')).free;
-              lastKnownFreeUsdt = free;
-            } catch (e) {
-              logger.log(
-                'AUTO-RESERVE $symbol: balance read error $e - proceeding unclamped',
-              );
-            }
-            var effReserve = reserve;
-            // Budget above the free balance (2026-11-17, per the user - SHIB
-            // opened with actual 8.46 + extra 8.64 after 19.99 met 17.10
-            // free): ask Pionex for the split of what is actually free, so
-            // actual and extra keep Pionex's own proportion. Only if that
-            // fails is the extra margin shaved as before.
-            var resplit = false;
-            if (free.isFinite && total > free) {
-              final capped = (free * 100).floor() / 100;
-              try {
-                final again = await pionex.checkFuturesGrid(
-                  base: futuresBase,
-                  quote: 'USDT',
-                  buOrderData: {
-                    'top': range.top.toString(),
-                    'bottom': range.bottom.toString(),
-                    'row': row,
-                    'grid_type': 'arithmetic',
-                    'trend': direction.wireValue,
-                    'leverage': leverage,
-                    'quoteInvestment': capped.toString(),
-                    'extraMargin': true,
-                  },
-                );
-                lastCheckParamsAt = DateTime.now();
-                final a2 = double.tryParse('${again['estimateInvestment']}');
-                final r2 = double.tryParse('${again['estimateExtraMargin']}');
-                if (a2 != null && a2 > 0 && r2 != null && r2 >= 0 &&
-                    a2 + r2 <= free + 0.0001) {
-                  logger.log(
-                    'AUTO-RESERVE $symbol: budget total ${actual + reserve} > free $free - '
-                    're-split by Pionex for $capped: actual=$a2 reserve=$r2.',
-                  );
-                  actual = a2;
-                  effReserve = r2;
-                  total = a2 + r2;
-                  resplit = true;
-                }
-              } catch (e) {
-                logger.log(
-                  'AUTO-RESERVE $symbol: re-split for the free $capped failed ($e).',
-                );
-              }
-            }
-            // Pionex decides the split, never the app (2026-11-18, per the
-            // user: "why is the app taking a decision on behalf of
-            // Pionex?"). The old fallback kept Pionex's actual and shaved the
-            // extra margin itself; now, if Pionex can't split what is free,
-            // the pair waits for the next check (not a strike).
-            if (!resplit && free.isFinite && total > free) {
-              _lastCreateSkipReason =
-                  'Pionex could not split the free balance (\$$free) for this grid';
-              logger.log(
-                'AUTO-RESERVE $symbol: budget total ${actual + reserve} > free $free and '
-                'Pionex gave no split for the free amount - not opening now; it will '
-                'try again on the next check (not a strike).',
-              );
-              return;
-            }
-            // MANDATORY (2026-09-10, per the user, after a live GALAUSDT
-            // open came back with extraMargin effectively $0 - Pionex HAD
-            // confirmed a split (satisfying the "never guess" rule above),
-            // but the split itself was unsafe: nearly the entire budget
-            // committed as actual investment with almost no margin buffer.
-            // The user's rule: extra margin must be strictly GREATER than
-            // actual investment for this pair/range/leverage/grid-count
-            // combination to be allowed to open at all - if Pionex's own
-            // real split doesn't clear that bar, refuse, exactly like an
-            // unconfirmed split refuses below (confirmedSplit stays false).
-            if (effReserve <= actual) {
-              logger.log(
-                'AUTO-RESERVE $symbol: REFUSING to open - extra margin '
-                '($effReserve) must be greater than actual investment '
-                '($actual) per the mandatory margin-safety rule; Pionex\'s '
-                'own confirmed split for this pair/range/leverage/grid-count '
-                'came back too thin.',
-              );
-            } else {
-              quoteInvestment = actual.toString();
-              extraMargin = effReserve.toString();
-              confirmedSplit = true;
-              logger.log(
-                'AUTO-RESERVE $symbol: budget=$investment -> actual=$actual reserve=$effReserve (total $total)',
-              );
-            }
-          }
-        }
-        if (!confirmedSplit) {
-          // Bug fixed 2026-09-24, per the user: Ignite reported nothing more
-          // specific than "Pionex did not accept the open - see engine.log"
-          // for this exact refusal (confirmed live on GALAUSDT - genuinely
-          // under-funded for its currently-required liquidation-safety-
-          // widened range, needing ~$26.47 against a configured $20).
-          // `_lastCreateSkipReason` is the SAME field Ignite already reads
-          // for every other refusal reason (already running, margin-safety,
-          // fresh-signal gate, etc.) - it just never got set here, so this
-          // one specific refusal always fell through to Ignite's generic
-          // fallback message instead. Now carries Pionex's own real
-          // minimum-investment number when that was the actual cause.
-          _lastCreateSkipReason =
-              minInvestmentHint ??
-              'Pionex would not confirm an investment/reserve split for this pair\'s current range/leverage/grid-count';
-          logger.log(
-            'AUTO-RESERVE $symbol: no confirmed investment/reserve split from Pionex - NOT opening with a blind full-investment guess.',
-          );
-          return;
-        }
-      }
-    }
-
-    final decision = {
-      'type': 'grid',
-      'pair': symbol,
-      'base': base,
-      'direction': direction.wireValue,
-      'maxLeverage': maxLev,
-      'leverage': leverage,
-      'row': row,
-      'top': range.top,
-      'bottom': range.bottom,
-      'investment': investment,
-      'trigger': trigger,
-      'takeProfit': lvl.takeProfitPrice,
-      'stopLoss': lvl.stopLossPrice,
-      'slStable': lvl.stable,
-      'slWidenApplied': lvl.widenApplied,
-    };
-    brain.recordDecision(decision);
-    await _recordReportPreview(
-      symbol: symbol,
-      base: base,
-      futuresBase: futuresBase,
-      direction: direction,
-      range: range,
-      lvl: lvl,
-      maxLev: maxLev,
-      leverage: leverage,
-      trigger: trigger,
-      investment: investment,
-      autoReserve: autoReserve,
-      isDryRun: isDryRun,
-      liveRow: row,
-      liveActualInvestment: quoteInvestment,
-      liveExtraMargin: extraMargin,
-      liveLiquidationPreview: liquidationPreview,
-      category: category,
-    );
-
-    // Unconditional - added 2026-09-11 when the early return above (that
-    // used to make this whole rest of the function unreachable for an
-    // already-running pair) was removed so Next Trade could keep showing
-    // a live preview for it. `existing` was already computed once, at the
-    // top of this function - re-checked here, same pattern as
-    // createBlocked immediately below: no matter how this pair was
-    // reached, or what got selected, a grid already running for this
-    // EXACT (base, category) can never be duplicated by a real create
-    // call.
-    if (existing != null) {
-      _lastCreateSkipReason = 'a grid is already running for this pair/interval';
-      // Per the user (2026-11-16): this is the normal end of a running
-      // pair's check (its Next Trade preview is refreshed above), not an
-      // open attempt - logged as INFO, not ERROR.
-      logger.log(
-        'PREVIEW ONLY $symbol[${category.label}]: its bot is running - Next Trade numbers refreshed, nothing opened.',
-        level: 'INFO',
-      );
-      return;
-    }
-    if (createBlocked) {
-      _lastCreateSkipReason = 'not in the current selection';
-      logger.log(
-        'SELECTION BLOCKED: $symbol - not in the selection; existing grid kept, no new grid on this pair (preview above still shown for the report)',
-      );
-      return;
-    }
-
-    final gate = risk.gate('buy', symbol, category);
-    if (!gate.allowed) {
-      _lastCreateSkipReason = gate.reason;
-      logger.log('GATE BLOCKED grid for $symbol: ${gate.reason}');
-      return;
-    }
-
-    // Voice-alert trigger (2026-09-17, per the user - "voice is for
-    // TradingView triggers", fired here rather than after a real
-    // createFuturesGrid succeeds: every one of the app's OWN gates above
-    // (already-running dedup, selection/createBlocked, risk gate) has
-    // already passed, so this base is genuinely about to open - only
-    // Pionex's own network round-trip (and its shrink-retry ladder) is
-    // still ahead, and the user explicitly doesn't want the voice waiting
-    // on that. See `TradeStartEvent`'s doc comment for the full rationale.
-    // Gated through `_shouldAnnounceSignal` (2026-09-20 fix) so this never
-    // double-speaks alongside `_announceChartSignalIfFresh`, which may
-    // have already announced this exact signal moments earlier in the
-    // same pass, purely from the chart.
-    if (_shouldAnnounceSignal(entryKey, confirmedEvent.time)) {
-      storage.appendJsonl(
-        storage.tradeStartEventsFile,
-        TradeStartEvent(
-          id: BotHistoryEntry.newId(),
-          ts: DateTime.now(),
-          kind: TradeTriggerKind.start,
-          base: base,
-          direction: direction,
-          category: category,
-        ).toJson(),
-      );
-    }
-
-    if (isDryRun) {
-      logger.log(
-        '[NO PIONEX] Would create grid, but Pionex isn\'t configured: $decision',
-      );
-      brain.recordTrade({...decision, 'status': 'dry-run'});
-      _openEntryByPair[entryKey] = OpenEntry(
-        direction: direction,
-        entryTime: confirmedEvent.time,
-        entryPrice: trigger,
-        investment: investment,
-        openEventType: confirmedEvent.kind,
-        entryVoteScore: voteEntryScore,
-      );
-      return;
-    }
-
-    // CRITICAL, added 2026-09-15, confirmed live (per the user: "before
-    // starting the trade... check if price within the range or not"):
-    // BTCUSDT buOrderId ee5e05d4 was created with grid range
-    // [212.8..225.2] while its real entry price was 75790.9 - the range
-    // computed from the MSB/OB zigzag read was garbage (almost certainly
-    // stale data from a different symbol still settling on the shared
-    // chart), and nothing before this point ever checked the range made
-    // any sense relative to the real price. `computeLiquidationShift`
-    // only guarantees containment for the SHIFTED case (`widenApplied`) -
-    // a `stable: true` result (no shift needed) just means the distance
-    // check happened to pass on whatever numbers it was given, garbage or
-    // not. This is the last, unconditional checkpoint before any real
-    // money moves: refuses outright if the current price isn't actually
-    // inside the range about to be sent to Pionex - exactly the
-    // "current price is higher/lower than the range, bot paused"
-    // condition the user described, caught here instead of discovered
-    // after the fact on a live, stuck bot.
-    if (trigger < range.bottom || trigger > range.top) {
-      _lastCreateSkipReason =
-          'current price ($trigger) is outside the computed range [${range.bottom}..${range.top}] - refusing to open with a range that would leave the bot paused on Pionex';
-      logger.log(
-        'RANGE SANITY $symbol: REFUSING - current price $trigger is outside '
-        '[${range.bottom}..${range.top}] - this would open paused '
-        '("price outside range") on Pionex, not actually trading.',
-        level: 'ERROR',
-      );
-      return;
-    }
-
-    // No trigger `condition` is ever sent (PRD Â§10 rule 11) - a conditional
-    // bot stays in `prepare` forever if price never reaches the trigger.
-    // (row / quoteInvestment / extraMargin were already determined above via
-    // the checkParams probe, together with the grid-count search.)
-    final buOrderData = <String, dynamic>{
-      'top': range.top.toString(),
-      'bottom': range.bottom.toString(),
-      'row': row,
-      'grid_type': 'arithmetic',
-      'trend': direction.wireValue,
-      // INVESTIGATED 2026-09-14, still unresolved after multiple live
-      // attempts - reverted to this original form each time rather than
-      // leave the live account on an unproven variant. Every real create
-      // attempt gets BOT_INTERNAL_ERROR or BOT_INVALID_ARGUMENT (depends
-      // on the exact leverage/extraMargin representation tried) from
-      // Pionex, while checkFuturesGrid (the dry-run probe, using
-      // near-identical data) always accepts it. Tried: leverage as
-      // double/int/string (none succeeded); matching create's shape
-      // exactly to the probe's (full quoteInvestment + `extraMargin:
-      // true` instead of the pre-split numbers) - still failed. See the
-      // 2026-09-14 PRD/annex entries for the full investigation and the
-      // handover report written for external review. Needs Pionex's real
-      // API documentation or support, not further live trial-and-error.
-      'leverage': leverage,
-      'quoteInvestment': quoteInvestment,
-      if (extraMargin != null) 'extraMargin': extraMargin,
-    };
-
-    final originalTop = range.top;
-    final originalBottom = range.bottom;
-    var shrinkCount = 0;
-    // Per the user's explicit spec (2026-09-14): try the shifted range
-    // first; "if pionex rejected... get back to 20-80 (neutral)" - a
-    // one-time fallback to the natural, pre-shift range, tried BEFORE the
-    // percentage-based shrink ladder below (which stays as the fallback for
-    // every other rejection reason, unchanged).
-    var triedNaturalFallback = false;
-
-    for (var attempt = 1; attempt <= maxShrinkRetries + 1; attempt++) {
-      // U5 (Pionex-adapted): priority/cap gate for auto opens. Recomputed at open time.
-      if (!bypassFreshSignalGate && (autoManagedByCategory[category]?.isAutoManaged(base) ?? false)) {
-        final plan = _buildAutoAllocationPlan(category, desiredInvestment: investment, minInvestment: 1.0);
-        final myKey = '$key|${category.wireValue}';
-        final me = plan.results.where((r) => r.key == myKey).toList();
-        _writeAutoAllocationPlan(plan);
-        if (me.isNotEmpty && !me.first.fits) {
-          _lastCreateSkipReason = 'AUTO VOLUME: waiting - ${me.first.reason}';
-          logger.log('AUTO VOLUME $symbol: waiting - ${me.first.reason}');
-          return;
-        }
-      }
-      // Diagnostic only (2026-09-14, per an external review of the
-      // BOT_INTERNAL_ERROR investigation): "record HTTP status code,
-      // response headers, request duration... free USDT before create...
-      // current market price immediately before create" - captured for
-      // every attempt, success or failure, so a future success can be
-      // compared against the failures right around it, not just its body.
-      final createSw = Stopwatch()..start();
-      int? createStatusCode;
-      Map<String, String>? createHeaders;
-      final sinceCheckParamsMs = DateTime.now()
-          .difference(lastCheckParamsAt)
-          .inMilliseconds;
-      try {
-        final result = await pionex.createFuturesGrid(
-          base: futuresBase,
-          quote: 'USDT',
-          buOrderData: buOrderData,
-          onRawResponse: (status, hdrs) {
-            createStatusCode = status;
-            createHeaders = hdrs;
-          },
-        );
-        createSw.stop();
-        logger.log(
-          'GRID CREATE $symbol DIAGNOSTIC (attempt $attempt, SUCCESS): '
-          'httpStatus=$createStatusCode durationMs=${createSw.elapsedMilliseconds} '
-          'sinceCheckParamsMs=$sinceCheckParamsMs freeUsdtBefore=$lastKnownFreeUsdt '
-          'marketPrice=$trigger '
-          'headers=${_diagnosticHeaders(createHeaders)}',
-        );
-        risk.openPosition(symbol, category);
-        brain.recordTrade({
-          'type': 'grid',
-          'pair': symbol,
-          'status': 'open',
-          'side': direction.wireValue,
-          ...result,
-        });
-        brain.appendExperience(
-          'Opened ${direction.wireValue} futures grid on $symbol: top=${range.top} bottom=${range.bottom} '
-          'row=$row lev=${leverage}x invest=$investment entryEvent=${confirmedEvent.kind.name}@${confirmedEvent.time}',
-        );
-        final newBuOrderId =
-            (result['buOrderId'] ??
-                    (result['buOrderData'] as Map?)?['buOrderId'])
-                ?.toString();
-        if (newBuOrderId == null) {
-          logger.log(
-            'GRID CREATE $symbol: response carried no buOrderId - cannot track this bot',
-            level: 'ERROR',
-          );
-          break;
-        }
-        _openEntryByPair[entryKey] = OpenEntry(
-          direction: direction,
-          entryTime: confirmedEvent.time,
-          entryPrice: trigger,
-          investment: investment,
-          buOrderId: newBuOrderId,
-          openEventType: confirmedEvent.kind,
-          entryVoteScore: voteEntryScore,
-        );
-        _rememberEntryVoteScore(newBuOrderId, voteEntryScore);
-        if (openedWithoutStartPosition) _markOpenedWithoutStart(newBuOrderId);
-        // Entry-signal record (2026-09-26, per the user: "the record should
-        // be one out of those 60 entries") - `zone`/`value` stay
-        // permanently null under Worm10 (a Worm10Event carries no
-        // RSI-zone/price fields at all - same as they already were under
-        // worm_9_26's later revisions).
-        entrySignalStore.recordOpen(
-          newBuOrderId,
-          base: base,
-          direction: direction.wireValue,
-          // TradingView's own bar time, not wall-clock - see the matching
-          // comment on `entrySignalStore.recordClose` above.
-          at: DateTime.fromMillisecondsSinceEpoch(confirmedEvent.time * 1000),
-          type: confirmedEvent.kind.name,
-          zone: null,
-          value: null,
-          entryVoteScore: voteEntryScore,
-        );
-        // Only removed now that Pionex has actually accepted a real
-        // createFuturesGrid call using this amount - see the matching
-        // comment where `investment` is first read, above.
-        _nextInvestmentByPair.remove(entryKey);
-        _persistPendingInvestment(base, category, null);
-        createdBots.rememberBot(newBuOrderId);
-        botCategories.setCategory(newBuOrderId, category);
-        // Bug fixed 2026-09-11, live (per the user: "this bot ... recently
-        // opened in 3m and it is tagged last??? why" / "i did not tag it
-        // last"): a brand-new grid just got created for `base`, but nothing
-        // here ever cleared a STALE "Last" mark left over from that base's
-        // earlier life - RetiredStore is keyed purely by base name, not by
-        // buOrderId, so an old retirement kept silently applying to every
-        // future, completely unrelated bot on the same base forever,
-        // showing the "Last" tag on a grid the user never touched. Same
-        // fix, same rationale `convertManualToAuto` already had ("clears
-        // any stale Last mark... converting it back in is an explicit
-        // re-enable, it should never stay silently blocked from ever
-        // reopening") - a genuinely new grid is exactly as explicit a
-        // re-enable as that conversion was.
-        retired.removeRetiredBases([(base: base, category: category)]);
-        if (lvl.widenApplied) widenApplied.markWidened(newBuOrderId);
-        // Marks this base as the app's ongoing responsibility - unlike
-        // createdBots (which forgets this specific id the moment THIS bot
-        // closes), this stays set through a signal-flip close so the very
-        // next auto-checkup reopens the pair fresh, per the user's
-        // close-then-reopen spec.
-        autoManagedByCategory[category]!.addBase(base);
-        // Per the user (2026-09-11): "next trade show all red list items...
-        // has nothing to do with auto trade list" - a pair that just got a
-        // real bot is STILL shown in Next Trade now (matches every other
-        // already-running pair, per today's fix), so this used to remove
-        // the candidate row it merged moments ago - that's now wrong on
-        // purpose, doubly so (this used to fire TWICE in a row here, a
-        // leftover duplicate from before that removal existed at all).
-        // Both calls removed: the row just stays showing the preview this
-        // pass already computed until the next check refreshes it as
-        // "already running" data, with no gap in between.
-        final runningEntry = RunningBotCheck(
-          symbol: symbol,
-          base: base,
-          buOrderId: newBuOrderId,
-          botDirection: direction,
-          latestEventType: confirmedEvent.kind,
-        );
-        _runningBotsReportEntries.add(runningEntry);
-        _mergeRunningBotsEntry(runningEntry);
-        // CHANGED 2026-09-15, per the user: a timeout here is no longer
-        // treated as a failure (no `risk.closePosition`, no "failed" note)
-        // - that used to undo local tracking on a mere guess, before Pionex
-        // ever confirmed anything. The position stays counted and tracked
-        // exactly as it was the moment `createFuturesGrid` succeeded; the
-        // normal reconciliation loop resolves the real outcome once Pionex
-        // actually reports one.
-        await _waitForGridRunning(symbol, newBuOrderId, entryKey);
-        break;
-      } catch (e) {
-        createSw.stop();
-        logger.log('GRID CREATE FAILED $symbol (attempt $attempt): $e');
-        // Diagnostic only (2026-09-14), investigating the universal
-        // BOT_INTERNAL_ERROR on every create attempt - the raw response
-        // body isn't normally logged, just the trimmed message. Temporary:
-        // remove once the real cause is found.
-        if (e is ApiException && e.rawBody != null) {
-          logger.log('GRID CREATE FAILED $symbol RAW: ${e.rawBody}');
-        }
-        // Diagnostic only (2026-09-14, per an external review) - same
-        // fields as the success-path log above, captured on failure too so
-        // the two can be diffed directly against each other.
-        logger.log(
-          'GRID CREATE $symbol DIAGNOSTIC (attempt $attempt, FAILED): '
-          'httpStatus=$createStatusCode durationMs=${createSw.elapsedMilliseconds} '
-          'sinceCheckParamsMs=$sinceCheckParamsMs freeUsdtBefore=$lastKnownFreeUsdt '
-          'marketPrice=$trigger '
-          'headers=${_diagnosticHeaders(createHeaders)}',
-        );
-        logger.log(
-          'GRID CREATE $symbol DEBUG buOrderData: ${jsonEncode(buOrderData)}',
-        );
-        if (!triedNaturalFallback &&
-            lvl.widenApplied &&
-            (range.top != naturalTop || range.bottom != naturalBottom) &&
-            // CRITICAL, added 2026-09-15, per the user - the shift's own
-            // math only guarantees the SHIFTED range contains price;
-            // falling back to the pre-shift natural range re-introduces
-            // whatever the raw zigzag read produced, which is exactly
-            // what was garbage in the live BTCUSDT incident. Same sanity
-            // check as the other two checkpoints, applied here too before
-            // spending a re-probe on a range that would open paused.
-            trigger >= naturalBottom &&
-            trigger <= naturalTop) {
-          triedNaturalFallback = true;
-          logger.log(
-            'GRID CREATE $symbol: shifted range rejected - falling back to the natural range [$naturalBottom..$naturalTop] per the user\'s spec, before any percentage shrink.',
-          );
-          try {
-            final reprobe = await pionex.checkFuturesGrid(
-              base: futuresBase,
-              quote: 'USDT',
-              buOrderData: {
-                'top': naturalTop.toString(),
-                'bottom': naturalBottom.toString(),
-                'row': row,
-                'grid_type': 'arithmetic',
-                'trend': direction.wireValue,
-                'leverage': leverage,
-                'quoteInvestment': investment.toString(),
-                'extraMargin': true,
-              },
-            );
-            lastCheckParamsAt = DateTime.now();
-            final actual = double.tryParse('${reprobe['estimateInvestment']}');
-            final reserve = double.tryParse(
-              '${reprobe['estimateExtraMargin']}',
-            );
-            if (actual == null || actual <= 0 || reserve == null || reserve < 0) {
-              logger.log(
-                'GRID CREATE $symbol: natural-range re-probe returned no usable investment/extraMargin split - falling through to the shrink ladder instead.',
-              );
-            } else {
-              var total = actual + reserve;
-              double free = double.infinity;
-              try {
-                free = (await pionex.getBalance('USDT')).free;
-                lastKnownFreeUsdt = free;
-              } catch (e2) {
-                logger.log(
-                  'GRID CREATE $symbol: balance read error $e2 during natural-range re-probe - proceeding unclamped',
-                );
-              }
-              var effReserve = reserve;
-              if (free.isFinite && total > free) {
-                effReserve = ((free - actual) * 10000).floor() / 10000;
-                effReserve = effReserve < 0 ? 0 : effReserve;
-                total = actual + effReserve;
-              }
-              if (effReserve <= actual) {
-                logger.log(
-                  'GRID CREATE $symbol: natural-range re-probe margin-safety check failed '
-                  '(extraMargin $effReserve must exceed actual investment $actual) - falling through to the shrink ladder instead.',
-                );
-              } else {
-                range = range.copyWith(top: naturalTop, bottom: naturalBottom);
-                quoteInvestment = actual.toString();
-                extraMargin = effReserve.toString();
-                buOrderData['top'] = naturalTop.toString();
-                buOrderData['bottom'] = naturalBottom.toString();
-                buOrderData['quoteInvestment'] = quoteInvestment;
-                buOrderData['extraMargin'] = extraMargin;
-                logger.log(
-                  'GRID CREATE $symbol: natural range re-probed via checkParams -> actual=$actual reserve=$effReserve (total $total) - retrying create.',
-                );
-                continue;
-              }
-            }
-          } on RateLimitException catch (e2) {
-            logger.log(
-              'GRID CREATE $symbol: rate limited during natural-range re-probe${e2.retryAfter != null ? ' (retry after ${e2.retryAfter!.inSeconds}s)' : ''} - falling through to the shrink ladder instead.',
-            );
-          } catch (e2) {
-            logger.log(
-              'GRID CREATE $symbol: natural-range re-probe failed ($e2) - falling through to the shrink ladder instead.',
-            );
-          }
-        }
-        final shrunk = shrinkRangeForRetry(
-          originalTop: originalTop,
-          originalBottom: originalBottom,
-          direction: direction,
-          attempt: shrinkCount + 1,
-        );
-        if (shrunk == null) {
-          brain.recordTrade({
-            'type': 'grid',
-            'pair': symbol,
-            'status': 'failed',
-            'error': e.toString(),
-          });
-          break;
-        }
-        shrinkCount++;
-        // CRITICAL, added 2026-09-15, per the user - same sanity check as
-        // the one before the first attempt: `shrinkRangeForRetry` cuts
-        // purely by percentage of the ORIGINAL edges, with zero awareness
-        // of where the current price actually is, so a shrunk range can
-        // easily end up excluding it entirely. Checked before spending a
-        // re-probe/create call on a range that would just open paused.
-        if (trigger < shrunk.bottom || trigger > shrunk.top) {
-          logger.log(
-            'RANGE SANITY $symbol: REFUSING shrink retry #$shrinkCount - '
-            'current price $trigger would be outside [${shrunk.bottom}..${shrunk.top}] '
-            '- giving up this cycle rather than opening paused.',
-            level: 'ERROR',
-          );
-          brain.recordTrade({
-            'type': 'grid',
-            'pair': symbol,
-            'status': 'failed',
-            'error': 'shrunk range would exclude current price',
-          });
-          break;
-        }
-        range = range.copyWith(top: shrunk.top, bottom: shrunk.bottom);
-        buOrderData['top'] = shrunk.top.toString();
-        buOrderData['bottom'] = shrunk.bottom.toString();
-        logger.log(
-          'RANGE SHRINK $symbol: ${direction.wireValue} retry #$shrinkCount -> top=${shrunk.top} bottom=${shrunk.bottom}',
-        );
-        // Bug fixed 2026-09-14, per the user: row/quoteInvestment/extraMargin
-        // were computed ONCE, upfront, via checkParams for the ORIGINAL
-        // range - every shrink retry above only updated top/bottom and kept
-        // reusing those now-stale numbers against a narrower range, which
-        // is almost certainly what turned into Pionex's own
-        // BOT_INTERNAL_ERROR on create (confirmed live: SOLUSDT, 10/10
-        // attempts). The user's own spec: TradingView trigger -> range +
-        // investment -> checkParams to Pionex -> Pionex confirms actual
-        // investment/extraMargin/row for THAT data -> only then create.
-        // That sequence ran once; it must re-run for every shrunk range,
-        // not just the first. Re-probes with the SAME row (the range
-        // narrowed, not the grid count) and refuses this shrink (same
-        // safety bar as the original probe: extra margin must exceed
-        // actual investment) rather than retrying create with stale
-        // numbers again.
-        try {
-          final reprobe = await pionex.checkFuturesGrid(
-            base: futuresBase,
-            quote: 'USDT',
-            buOrderData: {
-              'top': shrunk.top.toString(),
-              'bottom': shrunk.bottom.toString(),
-              'row': row,
-              'grid_type': 'arithmetic',
-              'trend': direction.wireValue,
-              'leverage': leverage,
-              'quoteInvestment': investment.toString(),
-              'extraMargin': true,
-            },
-          );
-          lastCheckParamsAt = DateTime.now();
-          final actual = double.tryParse('${reprobe['estimateInvestment']}');
-          final reserve = double.tryParse('${reprobe['estimateExtraMargin']}');
-          if (actual == null || actual <= 0 || reserve == null || reserve < 0) {
-            logger.log(
-              'RANGE SHRINK $symbol: checkParams re-probe for the shrunk range returned no usable investment/extraMargin split - refusing rather than retrying create with stale numbers.',
-            );
-            break;
-          }
-          var total = actual + reserve;
-          double free = double.infinity;
-          try {
-            free = (await pionex.getBalance('USDT')).free;
-            lastKnownFreeUsdt = free;
-          } catch (e2) {
-            logger.log(
-              'RANGE SHRINK $symbol: balance read error $e2 during re-probe - proceeding unclamped',
-            );
-          }
-          var effReserve = reserve;
-          if (free.isFinite && total > free) {
-            effReserve = ((free - actual) * 10000).floor() / 10000;
-            effReserve = effReserve < 0 ? 0 : effReserve;
-            total = actual + effReserve;
-          }
-          if (effReserve <= actual) {
-            logger.log(
-              'RANGE SHRINK $symbol: REFUSING to retry - re-probed extra margin '
-              '($effReserve) must be greater than actual investment ($actual) '
-              'per the mandatory margin-safety rule, same as the original probe.',
-            );
-            break;
-          }
-          quoteInvestment = actual.toString();
-          extraMargin = effReserve.toString();
-          buOrderData['quoteInvestment'] = quoteInvestment;
-          buOrderData['extraMargin'] = extraMargin;
-          logger.log(
-            'RANGE SHRINK $symbol: re-probed via checkParams -> actual=$actual reserve=$effReserve (total $total)',
-          );
-        } on RateLimitException catch (e2) {
-          logger.log(
-            'RANGE SHRINK $symbol: rate limited during checkParams re-probe${e2.retryAfter != null ? ' (retry after ${e2.retryAfter!.inSeconds}s)' : ''} - refusing this shrink attempt.',
-          );
-          break;
-        } catch (e2) {
-          logger.log(
-            'RANGE SHRINK $symbol: checkParams re-probe failed ($e2) - refusing rather than retrying create with stale numbers.',
-          );
-          break;
-        }
-      }
-    }
-  }
-
-  /// Merges one pair's fresh preview into the persisted Next Trade report
-  /// immediately, instead of only writing once at the end of the full
-  /// sweep - every other pair's most-recently-known entry is left exactly
-  /// as-is. Still safe for a concurrent GUI read: [CoreStorage.writeJson]
-  /// is a temp-file-then-rename swap, so this is just a smaller, more
-  /// frequent version of the same atomic write the end-of-cycle pass
-  /// already did, not a new risk.
-  void _mergeLastReportEntry(PreviewGridPair entry) {
-    final current = LastReport.fromJson(
-      storage.readJsonObject(storage.lastReportFile) ??
-          const <String, dynamic>{},
-    );
-    storage.writeJson(
-      storage.lastReportFile,
-      LastReport(
-        generatedAtMs: DateTime.now().millisecondsSinceEpoch,
-        entries: [
-          // Keyed by (base, category) - a base can carry up to 3 entries in
-          // the same report, one per category, since Check Now now computes
-          // all 3 (2026-09-08). Only the ONE entry matching both this base
-          // AND this category gets replaced; the other categories' entries
-          // for the same base are untouched.
-          for (final e in current.entries)
-            if (!(e.base == entry.base && e.category == entry.category)) e,
-          entry,
-        ],
-        unlisted: current.unlisted,
-        // Per the user (2026-09-11): a base's "-" placeholder row is only
-        // meant to last until it's actually been visited - the very first
-        // real preview for ANY of its categories means it's no longer
-        // "not yet pulled", even if the other 2 categories still are.
-        pending: current.pending
-            .where((p) => p.base != entry.base)
-            .toList(),
-      ).toJson(),
-    );
-  }
-
-  /// "Once check now occurs" (2026-09-11, per the user): reconciles the
-  /// persisted Next Trade report against the just-read red list BEFORE the
-  /// sequential per-pair sweep below even starts, so the table reflects
-  /// reality immediately rather than only catching up pair-by-pair as the
-  /// (possibly slow, possibly interrupted) sweep reaches each one. Two
-  /// halves:
-  ///  - Every entry/pending row whose base is no longer on the red list at
-  ///    all gets dropped right away.
-  ///  - Every red-list base with no existing entry (under any category)
-  ///    gets a new [PendingRedListPair] placeholder - the "-" row - unless
-  ///    it's unlisted on Pionex (goes to `unlisted` instead, same as the
-  ///    main loop's own check) or retired with no running grid (never a
-  ///    candidate at all, matches the main loop's own skip further down).
-  /// Cheap and network-free (no chart, no Pionex calls) - just a diff
-  /// against the red list already in hand.
-  /// When this last ran - gates [_reconcilePnlSettlement] to at most once
-  /// every [_pnlSettlementInterval], since a full run means one real Pionex
-  /// API cost (see that method's doc).
-  DateTime? _lastPnlSettlementAt;
-  static const _pnlSettlementInterval = Duration(minutes: 15);
-
-  /// Patches recent History entries' `realizedProfit` to match Pionex's own
-  /// now-settled totals (2026-09-11, per the user, live account: "i went to
-  /// the history in pionex and i found that p&l is different from what you
-  /// type here in app" / "terminated bots in app data should match with
-  /// terminated bots in pionex history").
-  ///
-  /// Root cause (confirmed live, not guessed): every close path reads
-  /// `pionex.getGridPnl` right after the close/cancel call completes and
-  /// records that as final - but Pionex does NOT finish computing
-  /// `totalRealizedProfit` synchronously with the cancel response. The
-  /// order sits under status `running` a little longer while Pionex settles
-  /// it, then moves to `finished` with the true number. Confirmed with a
-  /// live example: BCHUSDT's own close still read exactly 0.0 the instant
-  /// its cancel call returned, but had a real settled -0.0162 under a
-  /// minute later. A one-time backfill (2026-09-11) already corrected every
-  /// existing entry from a full audit against live Pionex data (317
-  /// entries patched, 10 phantom "Last" P/Ls nulled, 1 true duplicate
-  /// removed) - this keeps it accurate going forward for every close from
-  /// here on, without that drift silently re-accumulating.
-  ///
-  /// Deliberately NOT done synchronously in the close path itself: Pionex
-  /// exposes no way to look up a single order by id server-side, and no
-  /// working `base`/symbol filter either (confirmed live - passing `base`
-  /// returned the SAME ~800 unfiltered results as no filter at all) - the
-  /// only way to check even one order's settled total is to page through
-  /// the ENTIRE `finished` list (paginated at 10/page; ~800 orders is
-  /// already ~80 sequential requests, ~24s). Retrying that per-close would
-  /// stall the main loop for many pairs in a row on an active day. Instead
-  /// this pays that cost ONCE per sweep and reconciles every recent entry
-  /// against it in one pass, throttled to at most once every
-  /// [_pnlSettlementInterval] so it's a cheap no-op the rest of the time.
-  /// Only entries younger than [_pnlSettlementWindow] are rescanned each
-  /// time, since older ones have long since settled and were already
-  /// covered by either an earlier sweep or the one-time backfill.
-  Future<void> _reconcilePnlSettlement() async {
-    final now = DateTime.now();
-    if (_lastPnlSettlementAt != null &&
-        now.difference(_lastPnlSettlementAt!) < _pnlSettlementInterval) {
-      return;
-    }
-    _lastPnlSettlementAt = now;
-    if (!pionex.available) return;
-    List<Map<String, dynamic>> finished;
-    try {
-      // Bug fixed 2026-09-18, live (per the user: "double check everything
-      // in sum... compare bots history p&l with what is there in pionex" -
-      // found the sweep had gone completely silent for 2h42m, then 8+
-      // hours straight, with no success AND no failure logged either).
-      // Root cause: `PionexClient` has no request timeout anywhere in its
-      // stack - if a single HTTP call inside `listBotOrders`'s pagination
-      // genuinely hangs (no response, no exception, just an eternally
-      // pending Future), `await` sits forever, the existing try/catch
-      // never triggers (nothing was ever thrown), and `_lastPnlSettlementAt`
-      // stays set to the moment the hang began - blocking every future
-      // tick's throttle check from ever getting a clean shot, silently,
-      // with zero trace in engine.log. A `.timeout()` here turns a hang
-      // into a real, catchable exception, so this stays self-healing every
-      // 15 minutes instead of needing a full engine restart to recover.
-      // 120s, not 30s: `listBotOrders('finished')` paginates 10/page
-      // sequentially - already ~1400+ orders on this account (~140
-      // requests), and only grows over time. The goal here is catching a
-      // genuine indefinite hang (the observed symptom - hours of total
-      // silence), not racing a legitimately-slow-but-working full fetch.
-      finished = await pionex
-          .listBotOrders(status: 'finished', buOrderTypes: 'futures_grid')
-          .timeout(const Duration(seconds: 120));
-    } catch (e) {
-      logger.log('PNL SETTLEMENT sweep: fetching the finished list failed ($e) - skipping this pass.');
-      return;
-    }
-    double? numOf(Object? v) {
-      if (v == null || v == '') return null;
-      if (v is num) return v.toDouble();
-      final cleaned = v.toString().replaceAll(RegExp(r'[^\d.\-]'), '');
-      return double.tryParse(cleaned);
-    }
-
-    final live = <String, double?>{};
-    for (final o in finished) {
-      final data = (o['buOrderData'] as Map?)?.cast<String, dynamic>() ?? const {};
-      final id = (o['buOrderId'] ?? data['buOrderId'])?.toString();
-      if (id == null) continue;
-      // Bug fixed 2026-09-13, live (per the user: BCHUSDT showing $0.00 in
-      // the app vs $0.00413 on Pionex) - this used to take
-      // totalRealizedProfit/gridProfit/profitWithdrawn alone, exactly the
-      // same "missing totalFee" bug fixed everywhere else in getGridPnl
-      // (see its own doc: every closed bot's recorded P&L was silently
-      // missing its own trading fees). This sweep is what's supposed to
-      // catch up a P/L read too early (Pionex settles asynchronously,
-      // documented above) - patching with a fee-EXCLUDING number would
-      // have replaced one wrong value with another, never actually
-      // matching Pionex's own displayed total. `totalFee` already carries
-      // its own sign, so it's added directly, matching getGridPnl exactly.
-      final base = numOf(data['totalRealizedProfit'] ?? o['totalRealizedProfit']) ??
-          numOf(data['gridProfit'] ?? o['gridProfit']) ??
-          numOf(data['profitWithdrawn'] ?? o['profitWithdrawn']);
-      live[id] = base == null
-          ? null
-          : base + (numOf(data['totalFee'] ?? o['totalFee']) ?? 0);
-    }
-
-    final cutoff = now.subtract(_pnlSettlementWindow);
-    final before = storage.readJsonl(storage.botHistoryFile);
-    var patched = 0;
-    final out = <Map<String, dynamic>>[
-      for (final raw in before)
-        _maybePatchPnl(raw, live, cutoff, onPatched: () => patched++),
-    ];
-    if (patched == 0) return;
-
-    // Same race guard as the one-time backfill: re-read immediately before
-    // writing and carry over, unmodified, any entries the live close paths
-    // appended while this sweep's ~24s fetch was in flight.
-    final fresh = storage.readJsonl(storage.botHistoryFile);
-    final newTail = fresh.length > before.length
-        ? fresh.sublist(before.length)
-        : const <Map<String, dynamic>>[];
-    storage.writeJsonl(storage.botHistoryFile, [...out, ...newTail]);
-    logger.log(
-      'PNL SETTLEMENT sweep: patched $patched recent history ${patched == 1 ? 'entry' : 'entries'} with Pionex-settled totals.',
-    );
-  }
-
-  // Widened 2026-09-17, live (per the user's "double check the recycled
-  // money and the sum" audit): with the sweep never actually firing (see
-  // _pnlSettlementTimer's doc), some real entries were still settling to a
-  // very different (sometimes sign-flipped) total well past the old 3-hour
-  // cutoff by the time they were finally checked - no hard evidence 3h was
-  // ever actually enough, since the sweep never got the chance to test it.
-  // 24h costs nothing extra (the finished-list fetch already happens once
-  // per sweep regardless of window size; this only widens which ALREADY-
-  // FETCHED entries get rescanned) and gives real settlement far more room.
-  static const _pnlSettlementWindow = Duration(hours: 24);
-
-  Map<String, dynamic> _maybePatchPnl(
-    Map<String, dynamic> raw,
-    Map<String, double?> live,
-    DateTime cutoff, {
-    required void Function() onPatched,
-  }) {
-    if (raw['kind'] == 'last') return raw;
-    final id = raw['buOrderId'] as String?;
-    if (id == null || !live.containsKey(id)) return raw;
-    final ts = DateTime.tryParse(raw['ts'] as String? ?? '');
-    if (ts == null || ts.isBefore(cutoff)) return raw;
-    final liveVal = live[id];
-    if (liveVal == null) return raw;
-    final recorded = (raw['realizedProfit'] as num?)?.toDouble();
-    if (recorded != null && (recorded - liveVal).abs() < 0.0000001) return raw;
-    onPatched();
-    return {...raw, 'realizedProfit': liveVal};
-  }
-
-  void _reconcileNextTradeWithRedList(
-    List<String> pairUniverse,
-    Set<String> persistentRetired,
-  ) {
-    final redListBases = pairUniverse.map(_baseOf).map((b) => b.toUpperCase()).toSet();
-    final current = LastReport.fromJson(
-      storage.readJsonObject(storage.lastReportFile) ??
-          const <String, dynamic>{},
-    );
-    final keptEntries = current.entries
-        .where((e) => redListBases.contains(e.base.toUpperCase()))
-        .toList();
-    final keptPending = current.pending
-        .where((p) => redListBases.contains(p.base.toUpperCase()))
-        .toList();
-    final knownBases = {
-      ...keptEntries.map((e) => e.base.toUpperCase()),
-      ...keptPending.map((p) => p.base.toUpperCase()),
-    };
-    final newUnlisted = <UnlistedRedListPair>[];
-    final newPending = <PendingRedListPair>[...keptPending];
-    for (final symbol in pairUniverse) {
-      final base = _baseOf(symbol);
-      final baseUpper = base.toUpperCase();
-      final key = _gridKey(base);
-      if (!_anyGridForKey(key) && _isUnlistedOnPionexFutures(symbol)) {
-        newUnlisted.add(UnlistedRedListPair(symbol: symbol, base: base));
-        continue;
-      }
-      if (knownBases.contains(baseUpper)) continue;
-      // REVERSED 2026-09-12, per the user ("retired pairs should be shown
-      // in next trade list... but dont vanish them"): this used to skip a
-      // retired-with-no-grid base entirely here too (matching the main
-      // loop's own skip further up), so it never even got a "-"
-      // placeholder - fully invisible. The main loop's own skip (which
-      // never calls _manageGridPair for a retired base with no grid) is
-      // untouched, so a retired base still never gets a real preview
-      // computed and never auto-reopens - it just now gets the SAME "-"
-      // placeholder every other not-yet-computed red-list pair gets,
-      // instead of no row at all. A retired base that DOES still have a
-      // running grid already showed correctly before this fix (via the
-      // knownBases check above) and is unaffected - its knob already
-      // renders yellow/blocked via the existing, fully generic
-      // `_blockedByBase` (driven by `status.grids.appRunning`, keyed by
-      // category tag alone - never checks retired status), so no GUI
-      // change was needed for that half of the request.
-      newPending.add(PendingRedListPair(symbol: symbol, base: base));
-      knownBases.add(baseUpper);
-    }
-    storage.writeJson(
-      storage.lastReportFile,
-      LastReport(
-        generatedAtMs: current.generatedAtMs,
-        entries: keptEntries,
-        unlisted: newUnlisted,
-        pending: newPending,
-      ).toJson(),
-    );
-    logger.log(
-      'mainLoop: reconciled Next Trade with the red list - '
-      '${newPending.length - keptPending.length} new pending, '
-      '${current.entries.length - keptEntries.length} entries dropped, '
-      '${current.pending.length - keptPending.length} pending dropped (no longer on red list).',
-    );
-  }
-
-  /// Merges one pair's fresh running-bot signal check into the persisted
-  /// Auto Bots report immediately - same reasoning as
-  /// [_mergeLastReportEntry].
-  void _mergeRunningBotsEntry(RunningBotCheck entry) {
-    final current = RunningBotsReport.fromJson(
-      storage.readJsonObject(storage.runningBotsReportFile) ??
-          const <String, dynamic>{},
-    );
-    storage.writeJson(
-      storage.runningBotsReportFile,
-      RunningBotsReport(
-        generatedAtMs: DateTime.now().millisecondsSinceEpoch,
-        entries: [
-          for (final e in current.entries)
-            if (e.base != entry.base) e,
-          entry,
-        ],
-      ).toJson(),
-    );
-  }
-
-  /// Captures a read-only preview of this candidate for the dashboard's
-  /// "Last report" checklist, independent of whether the engine actually
-  /// opens it (decided further below by the risk gate / dry-run check). In
-  /// live mode this just reuses the numbers already probed above â€” zero
-  /// extra API calls. In confirm mode it runs its own supplemental
-  /// checkParams probe so the preview is still accurate even though the
-  /// engine itself won't act on this pair â€” checkParams is a Pionex-side
+  /// engine itself won't act on this pair — checkParams is a Pionex-side
   /// dry-run validation call that never creates anything, so this is safe
   /// to run regardless of mode.
   /// Empirically finds a top/bottom rounding Pionex's checkParams accepts
