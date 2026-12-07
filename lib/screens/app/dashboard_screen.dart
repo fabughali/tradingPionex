@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,7 +85,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
-  /// Which action is currently in flight, if any — only that action's button
+  /// Which action is currently in flight, if any â€” only that action's button
   /// shows a spinner; every button is disabled while any action is running
   /// (so two actions can never race each other), but only the one actually
   /// running looks busy.
@@ -109,7 +109,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       await repo.unretire([bareBase], category);
       ref.invalidate(statusReportProvider);
       ref.invalidate(botHistoryProvider);
-      _notify('${bot.pairKey}: "Last" cancelled — back to auto-recreating.', success: true);
+      _notify('${bot.pairKey}: "Last" cancelled â€” back to auto-recreating.', success: true);
     } catch (e) {
       _notify('$e', success: false);
     } finally {
@@ -141,10 +141,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     super.dispose();
   }
 
-  /// Starts/stops the blink tick on demand — cheap to call on every build
+  /// Starts/stops the blink tick on demand â€” cheap to call on every build
   /// since it's a no-op once the timer already matches what's needed.
   /// [fast] switches to a quicker (180ms) blink for the per-pair indicator
-  /// wait-ladder — the one place a single problem pair can stall the whole
+  /// wait-ladder â€” the one place a single problem pair can stall the whole
   /// cycle, so it earns a more urgent-looking signal than an ordinary busy
   /// phase (500ms).
   void _ensureBlink(bool needed, {bool fast = false}) {
@@ -167,16 +167,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   /// Fires a SnackBar the moment the engine/integration health actually
-  /// changes (not on every poll) — deferred a frame since this runs from
+  /// changes (not on every poll) â€” deferred a frame since this runs from
   /// inside build().
   void _notifyHealthChange(StatusEvaluation health) {
     // Transient busy/urgent phases (connecting, syncing, waiting on an
-    // indicator) come and go every single engine cycle — every one of them
+    // indicator) come and go every single engine cycle â€” every one of them
     // was getting compared against the steady-state label underneath, so
     // the moment the cycle finished and reverted to e.g. "TradingView not
     // connected", that counted as a fresh "change" from the last busy
     // message and fired a SnackBar again, every ~5-10s forever. Only the
-    // steady (non-blinking) state is worth notifying on — skip updating
+    // steady (non-blinking) state is worth notifying on â€” skip updating
     // the tracked label at all while blinking, so it only ever reflects the
     // last real state, and a genuinely stable condition never re-fires.
     if (health.blinking) return;
@@ -254,7 +254,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  /// Triggers CHECKNOW and returns immediately — no waiting, no bottom
+  /// Triggers CHECKNOW and returns immediately â€” no waiting, no bottom
   /// sheet. A full sweep checks every Red List pair one at a time (each can
   /// hit the indicator wait-ladder for up to 30s), so blocking the button on
   /// it would hold the whole Quick actions row busy for minutes. The
@@ -302,7 +302,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       port: cdp.port,
     );
     if (!tv.ok) {
-      fail('Power-up stopped — ${tv.message}');
+      fail('Power-up stopped â€” ${tv.message}');
       return false;
     }
 
@@ -311,12 +311,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     try {
       freeBalance = (await pionex.getBalance('USDT')).free;
     } catch (e) {
-      fail('Power-up stopped — could not reach Pionex: $e');
+      fail('Power-up stopped â€” could not reach Pionex: $e');
       return false;
     }
 
     if (!await repo.launchEngineIfNeeded()) {
-      fail('Power-up stopped — the engine could not start.');
+      fail('Power-up stopped â€” the engine could not start.');
       return false;
     }
     repo.markPowerOn();
@@ -330,8 +330,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final noBalance = freeBalance < 10;
     _notify(
-      'Powered up — TradingView and Pionex connected'
-      '${noBalance ? ' (no balance to open new pairs — ${UtilString.usd(freeBalance)} free)' : ' (${UtilString.usd(freeBalance)} free)'}. '
+      'Powered up â€” TradingView and Pionex connected'
+      '${noBalance ? ' (no balance to open new pairs â€” ${UtilString.usd(freeBalance)} free)' : ' (${UtilString.usd(freeBalance)} free)'}. '
       'Switch Auto on to start trading.',
       success: true,
     );
@@ -357,7 +357,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         final stopped = await repo.powerOff();
         _notify(
           stopped
-              ? 'Powered down — engine stopped.'
+              ? 'Powered down â€” engine stopped.'
               : 'Powered down, but the engine process would not stop.',
           success: stopped,
         );
@@ -388,14 +388,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         repo.resume();
         _notify(
           repo.isEngineProcessAlive
-              ? 'Auto on — reverse-checking every auto pair now.'
-              : 'Auto on — it starts when Power is on.',
+              ? 'Auto on â€” reverse-checking every auto pair now.'
+              : 'Auto on â€” it starts when Power is on.',
           success: true,
         );
       } else {
         repo.pause();
         _notify(
-          'Auto off — nothing is read, opened or closed until Auto is on again. '
+          'Auto off â€” nothing is read, opened or closed until Auto is on again. '
           'Stop-loss protection of running bots keeps going.',
           success: true,
         );
@@ -765,7 +765,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         return checkedNow.contains(
                               '$bareBase|${category.wireValue}',
                             )
-                            ? '✓'
+                            ? 'âœ“'
                             : null;
                       },
                       favoriteIds: repo.favoriteBotIds(),
@@ -789,10 +789,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           );
                         },
                         successMessage:
-                            'Retired ${bots.length} bot(s) — will finish naturally and never auto-recreate.',
+                            'Retired ${bots.length} bot(s) â€” will finish naturally and never auto-recreate.',
                       ),
                       manualTpSlIds: repo.manualTpSlIds(),
                       sllDisabledIds: repo.sllDisabledIds(),
+                      recycleDisabledIds: repo.sllRecycleDisabledIds(),
                       onToggleSll: (bot, disabled) => _run(
                         'sll-${bot.buOrderId}',
                         () async {
@@ -800,6 +801,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         },
                         successMessage:
                             'SLL ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
+                      ),
+                      onToggleRecycle: (bot, disabled) => _run(
+                        'recycle-${bot.buOrderId}',
+                        () async {
+                          await repo.setSllRecycleDisabled(bot.buOrderId, disabled);
+                        },
+                        successMessage:
+                            'Recycle ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
                       ),
                       onBulkConvertToManual: (bots) => _run(
                         'convert-to-manual-selected',
@@ -934,6 +943,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           favoriteIds: repo.favoriteBotIds(),
                           manualTpSlIds: repo.manualTpSlIds(),
                           sllDisabledIds: repo.sllDisabledIds(),
+                          recycleDisabledIds: repo.sllRecycleDisabledIds(),
                           onToggleSll: (bot, disabled) => _run(
                             'sll-${bot.buOrderId}',
                             () async {
@@ -941,6 +951,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             },
                             successMessage:
                                 'SLL ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
+                          ),
+                          onToggleRecycle: (bot, disabled) => _run(
+                            'recycle-${bot.buOrderId}',
+                            () async {
+                              await repo.setSllRecycleDisabled(bot.buOrderId, disabled);
+                            },
+                            successMessage:
+                                'Recycle ${disabled ? 'OFF' : 'ON'} for ${bot.pairKey} (this trade only).',
                           ),
                           // Auto is 1H only (per the user, 2026-11-16) - no
                           // timeframe to pick; the engine reverse-checks it.
@@ -1096,7 +1114,7 @@ class _HourBoxState extends State<_HourBox> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Text(
-        '1H ${widget.checked ? '✓ ' : ''}$m:$s',
+        '1H ${widget.checked ? 'âœ“ ' : ''}$m:$s',
         style: TextStyle(
           fontWeight: FontWeight.w600,
           color: widget.active ? null : scheme.onSurfaceVariant,

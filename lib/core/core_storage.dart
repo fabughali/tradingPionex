@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -6,8 +6,8 @@ import 'package:path/path.dart' as p;
 import '../data/models/auto_category.dart';
 
 /// Local filesystem layout for the app's runtime data (config, secrets, logs,
-/// brain memory, control files). Shared verbatim by both entry points — the
-/// Flutter GUI and `bin/engine.dart` — so they agree on where PAUSE/STOP/
+/// brain memory, control files). Shared verbatim by both entry points â€” the
+/// Flutter GUI and `bin/engine.dart` â€” so they agree on where PAUSE/STOP/
 /// CHECKNOW and the JSON state files live, exactly like the original Node
 /// engine and its opencode helper scripts agreed on one `config.json` full
 /// of absolute paths. Native platforms only (dart:io); there is no
@@ -92,7 +92,7 @@ class CoreStorage {
   /// Stop/Last.
   String get autoManagedBasesFile => p.join(logsDir, 'auto-managed-bases.json');
 
-  /// Per-buOrderId auto TP/SL ratchet state (see [TpSlRatchetStore]) —
+  /// Per-buOrderId auto TP/SL ratchet state (see [TpSlRatchetStore]) â€”
   /// which threshold each auto bot's stop-loss has already been ratcheted
   /// to, and whether its baseline TP/SL has been set yet.
   String get tpSlRatchetFile => p.join(logsDir, 'tpsl-ratchet.json');
@@ -122,6 +122,10 @@ class CoreStorage {
   /// ON for every trade; only IDs in this file are skipped by SLL. GUI writes,
   /// engine reads.
   String get sllDisabledFile => p.join(logsDir, 'sll-disabled.json');
+
+  /// buOrderIds where SLL Recycle is turned OFF (manual trades only, 2026-12-06).
+  /// Default is ON; absence means ON. GUI writes, engine reads.
+  String get sllRecycleDisabledFile => p.join(logsDir, 'sll-recycle-disabled.json');
 
   /// buOrderIds opened with their normal range because no safe
   /// starting-position range existed (2026-11-18) - the no-position
@@ -162,7 +166,7 @@ class CoreStorage {
   String get statusFile => p.join(logsDir, 'status.json');
 
   /// The engine's per-cycle preview of every currently-actionable Red List
-  /// candidate (see `PreviewGridPair`/`LastReport`) — backs the dashboard's
+  /// candidate (see `PreviewGridPair`/`LastReport`) â€” backs the dashboard's
   /// "Last report" checklist. Written by the engine, read-only elsewhere.
   String get lastReportFile => p.join(logsDir, 'last-report.json');
 
@@ -174,7 +178,7 @@ class CoreStorage {
       p.join(logsDir, 'running-bots-report.json');
 
   /// The running engine process's PID, written on startup by `bin/engine.dart`
-  /// and removed on clean shutdown — lets the GUI tell "engine process is
+  /// and removed on clean shutdown â€” lets the GUI tell "engine process is
   /// actually alive" apart from "status.json just hasn't been touched
   /// recently" before deciding whether Power-on needs to launch a new one
   /// (launching a second engine process would be two brains fighting over
@@ -316,7 +320,7 @@ class CoreStorage {
       p.join(logsDir, 'start-in-progress.json');
 
   /// Engine-written export (2026-10-25) of `_worm10Pending`/
-  /// `_worm10Confirmed` - Worm10's confirm+survive-one-candle gate (§5 of
+  /// `_worm10Confirmed` - Worm10's confirm+survive-one-candle gate (Â§5 of
   /// the user's spec). Replaces `fresh-entry-signal.json`/the old
   /// worm_9_26-era fresh-signal-wait entirely (per the user: "remove any
   /// old technique from code and from prd") - same restart-resilience
@@ -515,7 +519,7 @@ class CoreStorage {
   }
 
   /// `.env`-style `KEY=value` parsing (no quoting/escaping support, matching
-  /// the original engine's minimal loader — this file never holds anything
+  /// the original engine's minimal loader â€” this file never holds anything
   /// beyond flat secrets).
   Map<String, String> readEnvFile() {
     final raw = readString(envFile);

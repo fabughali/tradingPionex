@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
@@ -16,6 +16,7 @@ import '../identity/pair_investment_store.dart';
 import '../identity/stop_loss_lock_state_store.dart';
 import '../identity/stop_loss_lock_store.dart';
 import '../identity/sll_disabled_store.dart';
+import '../identity/sll_recycle_disabled_store.dart';
 import '../identity/vote_state_store.dart';
 import '../identity/widen_applied_store.dart';
 import '../identity/retired_store.dart';
@@ -32,11 +33,11 @@ import '../models/vote_state.dart';
 import '../pionex/pionex_client.dart';
 import '../risk/risk_gate.dart';
 
-/// The reporter/operator surface — reads the engine's status and Pionex
+/// The reporter/operator surface â€” reads the engine's status and Pionex
 /// state, and writes control files (PAUSE/STOP/CHECKNOW/pending-create) for
 /// the running engine process to pick up. Ported from the combined behavior
 /// of scripts/botctl.mjs + scripts/trading.mjs. Deliberately never calls
-/// Pionex create/checkParams directly — only the EngineService (the app
+/// Pionex create/checkParams directly â€” only the EngineService (the app
 /// brain) ever decides or places a trade. Every read-only diagnostic here
 /// (balance, report, can-create) matches what the original helper scripts
 /// did directly against Pionex without going through the engine's mainLoop.
@@ -140,6 +141,7 @@ class EngineControlRepository {
       stopLossLock = StopLossLockStore(_storage),
       stopLossLockState = StopLossLockStateStore(_storage),
       sllDisabled = SllDisabledStore(_storage),
+      sllRecycleDisabled = SllRecycleDisabledStore(_storage),
       entrySignals = EntrySignalStore(_storage),
       pairCategories = PairCategoryStore(_storage),
       pairInvestments = PairInvestmentStore(_storage),
@@ -156,7 +158,7 @@ class EngineControlRepository {
       // reads/writes the SAME shared state.json the engine uses. Needed so
       // an explicit Stop from here can decrement open_positions itself,
       // same class of bug as the engine's own _refreshActiveGrids fix (see
-      // PRD §20/§10): this repository never held any RiskGate before, so
+      // PRD Â§20/Â§10): this repository never held any RiskGate before, so
       // every GUI-initiated Stop leaked its symbol's counter permanently,
       // even though createdBots.forgetBot() already ran - by the time the
       // engine's own reconciliation pass might have caught it, the id was
@@ -192,6 +194,7 @@ class EngineControlRepository {
 
   /// Per-bot SLL OFF switch (default ON) - GUI writes, engine reads.
   final SllDisabledStore sllDisabled;
+  final SllRecycleDisabledStore sllRecycleDisabled;
 
   /// Per-buOrderId entry-signal record (2026-09-26, per the user: "the
   /// record should be one out of those 60 entries") - which of the user's
@@ -263,7 +266,7 @@ class EngineControlRepository {
   void _log(String message) => _logger.log('[OPERATOR] $message');
 
   /// For UI-level outcomes that aren't already covered by a specific action
-  /// method above (e.g. an action throwing, or an integration test result) —
+  /// method above (e.g. an action throwing, or an integration test result) â€”
   /// so every success/error surfaced to the user as a SnackBar also lands in
   /// the log the same way.
   void logUiOutcome(String message, {required bool success}) =>
@@ -325,14 +328,14 @@ class EngineControlRepository {
   }
 
   /// The engine's most recent per-cycle preview of actionable candidates
-  /// (see `PreviewGridPair`) — backs the dashboard's "Last report" checklist.
+  /// (see `PreviewGridPair`) â€” backs the dashboard's "Last report" checklist.
   LastReport readLastReport() {
     final json = _storage.readJsonObject(_storage.lastReportFile);
     return json == null ? LastReport.empty : LastReport.fromJson(json);
   }
 
   /// The same checkup cycle's fresh signal read on every currently-running
-  /// auto bot (see `RunningBotCheck`) — backs the "Auto Bots Report".
+  /// auto bot (see `RunningBotCheck`) â€” backs the "Auto Bots Report".
   RunningBotsReport readRunningBotsReport() {
     final json = _storage.readJsonObject(_storage.runningBotsReportFile);
     return json == null
@@ -359,7 +362,7 @@ class EngineControlRepository {
   }
 
   /// Attaches the live last-traded price to each bot via the public ticker
-  /// endpoint, deduped by symbol — display only, never used in any trading
+  /// endpoint, deduped by symbol â€” display only, never used in any trading
   /// decision.
   ///
   /// Bug fixed 2026-09-11, per the user ("did you fix [it] so it is not
@@ -410,7 +413,7 @@ class EngineControlRepository {
       ? _pionex.getBalance('USDT')
       : Future.value(Balance.zero);
 
-  /// Every user-facing read/action below opens with [refreshSync] — Pionex is
+  /// Every user-facing read/action below opens with [refreshSync] â€” Pionex is
   /// the source of truth, and the app must never reason from stale auto-bot
   /// memory (e.g. a bot the user paused/stopped manually in the Pionex UI).
   Future<StatusReport> status() async {
@@ -553,13 +556,13 @@ class EngineControlRepository {
   }
 
   /// The compiled standalone engine executable, expected to sit next to
-  /// whichever binary is currently running this code — built with
+  /// whichever binary is currently running this code â€” built with
   /// `dart compile exe bin/engine.dart -o <path>` and deployed alongside the
   /// GUI bundle (see the redeploy step this project uses).
   String get _engineBinaryPath =>
       p.join(p.dirname(Platform.resolvedExecutable), engineBinaryFileName);
 
-  /// Whether the engine process is actually alive right now — checked via
+  /// Whether the engine process is actually alive right now â€” checked via
   /// its PID file (written by `bin/engine.dart` on startup, removed on clean
   /// shutdown), not just "status.json was updated recently", so a slow
   /// cycle never gets mistaken for a dead process. See [isEngineProcess] for
@@ -572,7 +575,7 @@ class EngineControlRepository {
   }
 
   /// Launches the compiled engine binary as a detached background process if
-  /// it isn't already running. Safe to call repeatedly — a no-op whenever
+  /// it isn't already running. Safe to call repeatedly â€” a no-op whenever
   /// the engine is already alive, so it never risks starting a second
   /// "brain" racing the first one over the same trades.
   Future<bool> launchEngineIfNeeded() async {
@@ -580,7 +583,7 @@ class EngineControlRepository {
     final binaryPath = _engineBinaryPath;
     if (!File(binaryPath).existsSync()) {
       _log(
-        'ERROR: engine binary not found at $binaryPath — cannot auto-launch. Run bin/engine.dart manually.',
+        'ERROR: engine binary not found at $binaryPath â€” cannot auto-launch. Run bin/engine.dart manually.',
       );
       return false;
     }
@@ -665,10 +668,17 @@ class EngineControlRepository {
 
   /// buOrderIds where SLL is turned OFF by the user (default ON).
   Set<String> sllDisabledIds() => sllDisabled.disabledIds();
+  Set<String> sllRecycleDisabledIds() => sllRecycleDisabled.disabledIds();
 
   Future<bool> setSllDisabled(String buOrderId, bool disabled) async {
     final now = sllDisabled.setDisabled(buOrderId, disabled);
     _log('SLL ${now ? 'OFF' : 'ON'} for bot $buOrderId.');
+    return now;
+  }
+
+  Future<bool> setSllRecycleDisabled(String buOrderId, bool disabled) async {
+    final now = sllRecycleDisabled.setDisabled(buOrderId, disabled);
+    _log('SLL RECYCLE ${now ? 'OFF' : 'ON'} for bot $buOrderId.');
     return now;
   }
 
@@ -697,7 +707,7 @@ class EngineControlRepository {
   void checkNow() {
     _storage.touchFile(_storage.checknowFile);
     _log(
-      'CHECKNOW triggered — next engine tick will run a full checkup regardless of the candle gate.',
+      'CHECKNOW triggered â€” next engine tick will run a full checkup regardless of the candle gate.',
     );
   }
 
@@ -720,7 +730,7 @@ class EngineControlRepository {
   void triggerAutoCheckup() {
     _storage.touchFile(_storage.autoCheckNowFile);
     _log(
-      'AUTO CHECKNOW triggered — Auto-checkup will run now, postponing a running checkup if there is one.',
+      'AUTO CHECKNOW triggered â€” Auto-checkup will run now, postponing a running checkup if there is one.',
     );
   }
 
@@ -730,7 +740,7 @@ class EngineControlRepository {
   void triggerAutoCheckupFor(AutoCategory category) {
     _storage.touchFile(_storage.autoCheckNowFileFor(category));
     _log(
-      'AUTO CHECKNOW[${category.label}] triggered — Auto[${category.label}] '
+      'AUTO CHECKNOW[${category.label}] triggered â€” Auto[${category.label}] '
       'will run now, postponing whichever track currently holds the chart.',
     );
   }
@@ -854,12 +864,12 @@ class EngineControlRepository {
     _log('Red list refresh requested.');
   }
 
-  /// Controls screen's single-pair "Check"/"Add"/"Remove" actions — submits
+  /// Controls screen's single-pair "Check"/"Add"/"Remove" actions â€” submits
   /// a request to the running engine (the only process with a live
   /// TradingView CDP session) and polls for its matching result. Scoped to
   /// one pair so it's normally quick, but the engine processes it strictly
   /// after any main sweep already in flight (single chart, can't navigate it
-  /// from two places at once) — [timeout] bounds how long this waits before
+  /// from two places at once) â€” [timeout] bounds how long this waits before
   /// giving up and reporting a timeout rather than hanging the button
   /// forever.
   Future<Map<String, dynamic>> requestPairAction(
@@ -889,7 +899,7 @@ class EngineControlRepository {
       'ok': false,
       'symbol': symbol,
       'message':
-          'Timed out waiting for the engine to respond — it may still be '
+          'Timed out waiting for the engine to respond â€” it may still be '
           'mid-sweep on the Red List. Try again shortly.',
     };
   }
@@ -932,12 +942,12 @@ class EngineControlRepository {
   }
 
   /// Removes any active pair-selection restriction, so the engine evaluates
-  /// every Red-list pair again (its normal, unrestricted behavior) — this is
+  /// every Red-list pair again (its normal, unrestricted behavior) â€” this is
   /// "start / auto-run everything", not writing an empty selection (which
   /// would instead mean "restrict creation to nothing", blocking all opens).
   void clearSelection() {
     _storage.deleteFileIfExists(_storage.pendingCreateFile);
-    _log('Selection cleared — engine will evaluate every Red-list pair again.');
+    _log('Selection cleared â€” engine will evaluate every Red-list pair again.');
   }
 
   Future<Map<String, dynamic>> report() async {
@@ -1792,13 +1802,13 @@ class EngineControlRepository {
       'ok': false,
       'symbols': clean,
       'message':
-          'Timed out waiting for the engine to respond — it may still be '
+          'Timed out waiting for the engine to respond â€” it may still be '
           'working through the selection. Check the Auto bots list shortly.',
     };
   }
 
   /// refreshSync: prune created-bots.json against what's ACTUALLY running on
-  /// Pionex — Pionex is the source of truth. Any recorded app bot no longer
+  /// Pionex â€” Pionex is the source of truth. Any recorded app bot no longer
   /// running, or manually paused/canceling, is dropped (memory-only; Pionex
   /// is never touched). Called automatically before status/report/select.
   Future<Map<String, dynamic>> refreshSync() async {
@@ -2004,7 +2014,7 @@ class EngineControlRepository {
         BotHistoryEntry.fromBot(
           autoByBase[base]!,
           kind: BotHistoryKind.last,
-          detail: 'Retired — will finish naturally and never auto-recreate.',
+          detail: 'Retired â€” will finish naturally and never auto-recreate.',
           category: botCategories.categoryOf(autoByBase[base]!.buOrderId),
         ),
       );
@@ -2062,7 +2072,7 @@ class EngineControlRepository {
         BotHistoryEntry.fromBot(
           bot,
           kind: BotHistoryKind.last,
-          detail: 'Retired — will finish naturally and never auto-recreate.',
+          detail: 'Retired â€” will finish naturally and never auto-recreate.',
           category: category,
         ),
       );

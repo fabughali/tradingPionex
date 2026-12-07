@@ -58,6 +58,8 @@ class GridsTable extends StatefulWidget {
     this.manualTpSlIds = const {},
     this.sllDisabledIds = const {},
     this.onToggleSll,
+    this.recycleDisabledIds = const {},
+    this.onToggleRecycle,
   });
 
   /// Bots opened as favorite trades - a star on their card.
@@ -71,6 +73,12 @@ class GridsTable extends StatefulWidget {
 
   /// Toggles SLL for one bot. Default is ON; disabling affects only this trade.
   final Future<void> Function(GridBot bot, bool disabled)? onToggleSll;
+
+  /// buOrderIds where SLL Recycle is turned OFF (manual only, default ON).
+  final Set<String> recycleDisabledIds;
+
+  /// Toggles SLL Recycle for one manual bot.
+  final Future<void> Function(GridBot bot, bool disabled)? onToggleRecycle;
 
   /// tradingMT5-style running cards instead of the table (Auto bots).
   final bool asCards;
@@ -974,6 +982,7 @@ class _GridsTableState extends State<GridsTable> {
                         ),
                       ),
                     _sllToggle(g),
+                    if (!g.appInitiated) _recycleToggle(g),
                   ],
                 ),
               ),
@@ -1176,6 +1185,42 @@ class _GridsTableState extends State<GridsTable> {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recycleToggle(GridBot g) {
+    final disabled = widget.recycleDisabledIds.contains(g.buOrderId);
+    final on = !disabled;
+    final color = on ? Colors.green : Theme.of(context).colorScheme.outline;
+    return Tooltip(
+      message: on
+          ? 'Recycle is ON (manual only). After SLL adds investment, SL becomes 50% P&L; if hit, trade reopens with SLL+Recycle ON. Tap to turn OFF.'
+          : 'Recycle is OFF for this trade. Tap to turn ON.',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: widget.onToggleRecycle == null
+            ? null
+            : () => widget.onToggleRecycle!(g, !disabled),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(on ? Icons.recycling : Icons.recycling_outlined, size: 12, color: color),
+              const SizedBox(width: 4),
+              Text(
+                on ? 'RECYCLE ON' : 'RECYCLE OFF',
+                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
               ),
             ],
           ),
