@@ -7957,9 +7957,20 @@ class EngineService {
         stopLossLockState.clearRecycleArmed(id);
         continue;
       }
-      stopLossLockState.clearRecycleArmed(id); // prevent double reopen
+      // Keep armed while retrying across sweeps; clear only on success or
+      // permanent failure. This avoids blocking the whole SLL sweep.
       await _reopenManualRecycleTrade(id, snap, raw);
     }
+  }
+
+  bool _sllRecyclePermanentError(String msg) {
+    final m = msg.toLowerCase();
+    return m.contains('invalid symbol') ||
+        m.contains('symbol not found') ||
+        m.contains('not supported') ||
+        m.contains('permission') ||
+        m.contains('api key') ||
+        m.contains('signature');
   }
 
   Future<void> _reopenManualRecycleTrade(
@@ -7994,22 +8005,28 @@ class EngineService {
     final bottom = double.tryParse(
             (data['bottom'] ?? data['priceLower'] ?? snap['bottom'] ?? '').toString()) ??
         0;
-    final startInvestment = (snap['investment'] is num)
-        ? (snap['investment'] as num).toDouble()
-        : double.tryParse(
-                (data['actualInvestment'] ?? data['quoteInvestment'] ?? snap['investment'] ?? 1)
-                    .toString()) ??
-            1;
+    final startInvestment = (snap['nextInvestment'] is num)
+        ? (snap['nextInvestment'] as num).toDouble()
+        : (snap['investment'] is num)
+            ? (snap['investment'] as num).toDouble()
+            : double.tryParse(
+                    (data['actualInvestment'] ?? data['quoteInvestment'] ?? snap['investment'] ?? 1)
+                        .toString()) ??
+                1;
     if (base.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
       logger.log(
         'SLL RECYCLE $oldId: missing snapshot params - cannot reopen.',
         level: 'ERROR',
       );
+      stopLossLockState.clearRecycleArmed(oldId);
       return;
     }
     final symbol = '${base}_${quote}_PERP';
     var investment = startInvestment < 1 ? 1.0 : startInvestment;
-    for (var attempt = 0; attempt < 100000; attempt++) {
+    // Try a few attempts this sweep, then persist nextInvestment and return so
+    // the SLL sweep keeps processing other bots. Retries continue on next sweep.
+    const attemptsPerPass = 5;
+    for (var attempt = 0; attempt < attemptsPerPass; attempt++) {
       try {
         final price = await pionex.getTickerPrice(symbol) ?? (dir == 'long' ? bottom : top);
         final result = await pionex.createFuturesGrid(
@@ -8046,16 +8063,33 @@ class EngineService {
           } catch (_) {}
           stopLossLockState.forget(newId);
         }
+        stopLossLockState.clearRecycleArmed(oldId);
         return;
       } catch (e) {
+        final msg = e.toString();
         logger.log(
-          'SLL RECYCLE $oldId: reopen attempt investment=\$${investment.toStringAsFixed(2)} failed: $e',
+          'SLL RECYCLE $oldId: reopen attempt investment=\$${investment.toStringAsFixed(2)} failed: $msg',
           level: 'ERROR',
         );
+        if (_sllRecyclePermanentError(msg)) {
+          stopLossLockState.clearRecycleArmed(oldId);
+          logger.log(
+            'SLL RECYCLE $oldId: permanent error - giving up (no further reopen attempts).',
+            level: 'ERROR',
+          );
+          return;
+        }
         investment += 1;
+        final nextSnap = Map<String, dynamic>.from(snap);
+        nextSnap['nextInvestment'] = investment;
+        stopLossLockState.updateRecycleSnapshot(oldId, nextSnap);
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
+    // Not done yet; keep armed with nextInvestment for next sweep pass.
+    final nextSnap = Map<String, dynamic>.from(snap);
+    nextSnap['nextInvestment'] = investment;
+    stopLossLockState.updateRecycleSnapshot(oldId, nextSnap);
   }
 
   Map<String, dynamic> _sllRecycleSnapshot(GridBot bot) => {

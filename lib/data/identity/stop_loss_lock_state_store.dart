@@ -120,6 +120,12 @@ class StopLossLockStateStore {
 
   Set<String> recycleArmedIds() => _recycleArmedAtByBotId.keys.toSet();
 
+  void updateRecycleSnapshot(String buOrderId, Map<String, dynamic> snapshot) {
+    if (!_recycleArmedAtByBotId.containsKey(buOrderId)) return;
+    _recycleSnapshotByBotId[buOrderId] = snapshot;
+    _persist();
+  }
+
   void clearRecycleArmed(String buOrderId) {
     final removed = (_recycleArmedAtByBotId.remove(buOrderId) != null) |
         (_recycleSnapshotByBotId.remove(buOrderId) != null);
