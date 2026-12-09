@@ -7981,10 +7981,9 @@ class EngineService {
     final data =
         (raw['buOrderData'] as Map?)?.cast<String, dynamic>() ??
         <String, dynamic>{};
-    final base = (snap['base'] ?? data['base'] ?? '')
-        .toString()
-        .toUpperCase()
-        .replaceAll(RegExp(r'\.PERP$'), '');
+    final rawBase = (snap['base'] ?? data['base'] ?? '').toString().toUpperCase();
+    final baseNoPerp = rawBase.replaceAll(RegExp(r'\.PERP$'), '');
+    final futuresBase = _normalizeBase(baseNoPerp);
     final quote = (snap['quote'] ?? data['quote'] ?? 'USDT')
         .toString()
         .toUpperCase();
@@ -7998,7 +7997,7 @@ class EngineService {
         ? (snap['leverage'] as num).toInt()
         : int.tryParse((data['leverage'] ?? snap['leverage'] ?? 1).toString()) ?? 1;
     final gridNum =
-        int.tryParse((data['gridNum'] ?? data['grid_num'] ?? snap['gridNum'] ?? 10).toString()) ??
+        int.tryParse((data['row'] ?? data['gridNum'] ?? data['grid_num'] ?? snap['gridNum'] ?? 10).toString()) ??
             10;
     final top =
         double.tryParse((data['top'] ?? data['priceUpper'] ?? snap['top'] ?? '').toString()) ?? 0;
@@ -8013,7 +8012,7 @@ class EngineService {
                     (data['actualInvestment'] ?? data['quoteInvestment'] ?? snap['investment'] ?? 1)
                         .toString()) ??
                 1;
-    if (base.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
+    if (baseNoPerp.isEmpty || top <= 0 || bottom <= 0 || top <= bottom) {
       logger.log(
         'SLL RECYCLE $oldId: missing snapshot params - cannot reopen.',
         level: 'ERROR',
@@ -8021,38 +8020,30 @@ class EngineService {
       stopLossLockState.clearRecycleArmed(oldId);
       return;
     }
-    final symbol = '${base}_${quote}_PERP';
     var investment = startInvestment < 1 ? 1.0 : startInvestment;
     // Try a few attempts this sweep, then persist nextInvestment and return so
     // the SLL sweep keeps processing other bots. Retries continue on next sweep.
     const attemptsPerPass = 5;
     for (var attempt = 0; attempt < attemptsPerPass; attempt++) {
       try {
-        final price = await pionex.getTickerPrice(symbol) ?? (dir == 'long' ? bottom : top);
         final result = await pionex.createFuturesGrid(
-          base: base,
+          base: futuresBase,
           quote: quote,
           buOrderData: {
-            'symbol': symbol,
+            'top': '$top',
+            'bottom': '$bottom',
+            'row': gridNum,
+            'grid_type': 'arithmetic',
             'trend': dir,
             'leverage': leverage,
-            'gridNum': gridNum,
-            'priceUpper': '$top',
-            'priceLower': '$bottom',
             'quoteInvestment': investment.toStringAsFixed(2),
-            'triggerPrice': '$price',
-            'triggerDirection': 'none',
-            'stopLossRatio': '',
-            'takeProfitRatio': '',
-            'autoTrailing': false,
-            'useAiParams': false,
           },
         );
         final newId =
             (result['buOrderId'] ?? (result['buOrderData'] as Map?)?['buOrderId'])
                 ?.toString();
         logger.log(
-          'SLL RECYCLE $oldId: reopened $base $dir investment=\$${investment.toStringAsFixed(2)} newId=${newId ?? ''} (SLL on, recycle on).',
+          'SLL RECYCLE $oldId: reopened $baseNoPerp $dir investment=\$${investment.toStringAsFixed(2)} newId=${newId ?? ''} (SLL on, recycle on).',
         );
         if (newId != null && newId.isNotEmpty) {
           try {
