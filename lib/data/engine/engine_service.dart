@@ -7866,14 +7866,23 @@ class EngineService {
     // Manual-only recycle (2026-12-06, Scenario 1): after 30-min window,
     // if recycle 50% P&L-percentage SL was set and not hit: keep 50% ratio SL
     // when P&L < $50; when P&L >= $50 set normal $30 lock.
-    if (stopLossLockState.isRecycleArmed(id)) {
+    // Keep monitor-armed for SL-hit reopen (do not clear arm on window end).
+    if (stopLossLockState.isRecycleArmed(id) && _sllIsPlus50Sl(bot)) {
       if (profit < 50) {
-        stopLossLockState.clearRecycleArmed(id);
-        logger.log(
-          'SLL ${bot.pairKey} ($id): recycle 30-min window ended, P&L=\$${profit.toStringAsFixed(2)} < \$50 - keeping 50% P&L SL.',
-        );
+        final snap = stopLossLockState.recycleSnapshot(id);
+        final alreadyLogged = snap?['windowEndedLogged'] == true;
+        if (!alreadyLogged) {
+          stopLossLockState.markRecycleMonitorArmed(id, {
+            ..._sllRecycleSnapshot(bot),
+            'windowEndedLogged': true,
+          });
+          logger.log(
+            'SLL ${bot.pairKey} ($id): recycle 30-min window ended, P&L=\$${profit.toStringAsFixed(2)} < \$50 - keeping 50% P&L SL (reopen armed).',
+          );
+        }
         return;
       }
+      // P&L >= $50: move to normal $30 lock below (clear topup marker only).
       stopLossLockState.clearRecycleArmed(id);
     }
     final stored = stopLossLockState.lockedUsd(id);
