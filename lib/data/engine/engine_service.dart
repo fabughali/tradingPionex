@@ -7593,6 +7593,58 @@ class EngineService {
 
   final Set<String> _manualTpSlLogged = {};
 
+  bool _sllIsBlankSl(GridBot bot) {
+    final type = (bot.lossStopType ?? '').trim().toLowerCase();
+    final raw = (bot.lossStopRaw ?? '').trim();
+    if (type.isEmpty && raw.isEmpty) return true;
+    if (type == 'profit_amount' && raw.isEmpty) return true; // legacy SLL blank
+    return false;
+  }
+
+  bool _sllIsMinus300Sl(GridBot bot) {
+    final type = (bot.lossStopType ?? '').trim().toLowerCase();
+    if (type != 'profit_ratio') return false;
+    final v = double.tryParse((bot.lossStopRaw ?? '').trim());
+    return v != null && (v + 3.0).abs() < 0.0001;
+  }
+
+  bool _sllIsPlus50Sl(GridBot bot) {
+    final type = (bot.lossStopType ?? '').trim().toLowerCase();
+    if (type != 'profit_ratio') return false;
+    final v = double.tryParse((bot.lossStopRaw ?? '').trim());
+    return v != null && (v - 0.5).abs() < 0.0001;
+  }
+
+  bool _sllIsAppManagedSl(GridBot bot) {
+    if (_sllIsBlankSl(bot)) return true;
+    if (_sllIsMinus300Sl(bot)) return true;
+    if (_sllIsPlus50Sl(bot)) return true;
+    final type = (bot.lossStopType ?? '').trim().toLowerCase();
+    final raw = (bot.lossStopRaw ?? '').trim();
+    if (type == 'profit_amount') {
+      final v = double.tryParse(raw);
+      if (v == null) return false;
+      final locked = stopLossLockState.lockedUsd(bot.buOrderId);
+      return locked != null && (v - locked).abs() < 0.01;
+    }
+    return false;
+  }
+
+  String _sllSlSig(GridBot bot) =>
+      '${(bot.lossStopType ?? '').trim().toLowerCase()}|${(bot.lossStopRaw ?? '').trim()}';
+
+  Future<void> _sllEnsureManualMinus300Sl(GridBot bot, {required String reason}) async {
+    final id = bot.buOrderId;
+    await pionex.updateTriggerProfitLoss(
+      buOrderId: id,
+      lossStopType: 'profit_ratio',
+      lossStopValue: '-3',
+    );
+    stopLossLockState.markStarted(id);
+    stopLossLockState.markRecycleMonitorArmed(id, _sllRecycleSnapshot(bot));
+    logger.log('SLL ${bot.pairKey} ($id): SL set to -300% P&L ($reason).');
+  }
+
   Future<void> _sllCheck(GridBot bot, {bool manualTpSl = false}) async {
     final id = bot.buOrderId;
     final bareBase = bot.base
@@ -7612,6 +7664,8 @@ class EngineService {
     // 1. Start of the trade, once per bot (per the user, 2026-11-09): TP at
     //    the range top for a long / bottom for a short, then never touched;
     //    SL blank until the $50 lock. An SL that SLL already locked is kept.
+    // Manual-only (2026-12-10): blank/start SL is -300% P&L (profit_ratio) so
+    // SL-hit can recycle; auto trades keep legacy blank SL.
     if (!manualTpSl && !stopLossLockState.started(id)) {
       final tp = switch (bot.trend) {
         GridDirection.long => bot.top,
@@ -7626,18 +7680,35 @@ class EngineService {
         return;
       }
       final keepLock = stopLossLockState.lockedUsd(id) != null;
-      await pionex.updateTriggerProfitLoss(
-        buOrderId: id,
-        profitStopType: 'price',
-        profitStopValue: '$tp',
-        lossStopType: keepLock ? null : 'profit_amount',
-        lossStopValue: keepLock ? null : '',
-      );
-      stopLossLockState.markStarted(id);
-      logger.log(
-        'SLL ${bot.pairKey} ($id): TP set to $tp (${bot.trend!.wireValue} range '
-        'edge)${keepLock ? '' : ', SL blank'}.',
-      );
+      final manualTrade = !bot.appInitiated;
+      if (!keepLock && manualTrade) {
+        await pionex.updateTriggerProfitLoss(
+          buOrderId: id,
+          profitStopType: 'price',
+          profitStopValue: '$tp',
+          lossStopType: 'profit_ratio',
+          lossStopValue: '-3',
+        );
+        stopLossLockState.markStarted(id);
+        stopLossLockState.markRecycleMonitorArmed(id, _sllRecycleSnapshot(bot));
+        logger.log(
+          'SLL ${bot.pairKey} ($id): TP set to $tp (${bot.trend!.wireValue} range '
+          'edge), SL set to -300% P&L (manual SLL).',
+        );
+      } else {
+        await pionex.updateTriggerProfitLoss(
+          buOrderId: id,
+          profitStopType: 'price',
+          profitStopValue: '$tp',
+          lossStopType: keepLock ? null : 'profit_amount',
+          lossStopValue: keepLock ? null : '',
+        );
+        stopLossLockState.markStarted(id);
+        logger.log(
+          'SLL ${bot.pairKey} ($id): TP set to $tp (${bot.trend!.wireValue} range '
+          'edge)${keepLock ? '' : ', SL blank'}.',
+        );
+      }
     }
 
     final price = await pionex.getTickerPrice('${bareBase}_USDT_PERP');
@@ -7688,6 +7759,66 @@ class EngineService {
       }
       return;
     }
+    // Manual-only (2026-12-10): detect manual SL and disable recycle.
+    // Manual SL = not app SLL value. User can re-enable recycle; we don't
+    // re-disable for the same acknowledged manual SL signature.
+    if (!bot.appInitiated) {
+      final manualSl = !_sllIsAppManagedSl(bot);
+      final sig = _sllSlSig(bot);
+      if (manualSl) {
+        final ackSig = 'ack:$sig';
+        final prevSig = stopLossLockState.manualSlSig(id);
+        final recycleDisabled = sllRecycleDisabled.isDisabled(id);
+        if (!recycleDisabled) {
+          if (prevSig == ackSig) {
+            // User re-enabled for this same manual SL; respect it.
+          } else if (prevSig == sig) {
+            // Previously auto-disabled for this same manual SL; user re-enabled.
+            stopLossLockState.setManualSlSig(id, ackSig);
+            logger.log(
+              'SLL ${bot.pairKey} ($id): manual SL still present but user re-enabled recycle - respecting.',
+            );
+          } else {
+            try {
+              sllRecycleDisabled.setDisabled(id, true);
+            } catch (_) {}
+            stopLossLockState.setManualSlSig(id, sig);
+            logger.log(
+              'SLL ${bot.pairKey} ($id): manual SL detected ($sig) - recycle disabled until user re-enables.',
+            );
+          }
+        } else {
+          // Keep signature updated; if user re-enables later we'll see ack logic.
+          if (prevSig != sig && prevSig != ackSig) {
+            stopLossLockState.setManualSlSig(id, sig);
+          }
+        }
+        // Do not overwrite a manual SL with SLL top-up/lock changes.
+        if (!manualTpSl) return;
+      } else {
+        // App-managed/blank SL: clear manual-SL marker.
+        final prev = stopLossLockState.manualSlSig(id);
+        if (prev != null) stopLossLockState.setManualSlSig(id, null);
+
+        // Current running manual trade: if SL is blank, set -300% once.
+        if (!manualTpSl && _sllIsBlankSl(bot)) {
+          try {
+            await _sllEnsureManualMinus300Sl(bot, reason: 'blank SL');
+          } catch (e) {
+            logger.log(
+              'SLL ${bot.pairKey} ($id): could not set -300% P&L SL for blank manual trade ($e) - retrying next pass.',
+              level: 'ERROR',
+            );
+          }
+          return; // re-read next pass
+        }
+        // Ensure snapshot exists for manual recycle monitoring when app SL is present.
+        if (!manualTpSl && !sllRecycleDisabled.isDisabled(id)) {
+          stopLossLockState.markRecycleMonitorArmed(id, _sllRecycleSnapshot(bot));
+        }
+      }
+    }
+
     // Manual TP/SL (2026-11-16, per the user): no top-up, no $50 lock.
     if (manualTpSl) return;
 
@@ -7817,8 +7948,10 @@ class EngineService {
     }
     final amount = maxAmount < x ? maxAmount : x;
     // Default: SL blank before a top-up (per the user, 2026-11-15).
-    // Recycle ON (manual only, 2026-12-06): set SL to 50% P&L percentage
-    // (Pionex profit_ratio) instead of blank, then 30-min pause still applies.
+    // Manual-only (2026-12-10): when not using +50% recycle SL, set -300% P&L
+    // for manual trades (auto keeps blank).
+    // Recycle ON (manual only): set SL to 50% P&L percentage (profit_ratio),
+    // then 30-min pause still applies.
     if (recycleOn) {
       try {
         await pionex.updateTriggerProfitLoss(
@@ -7840,24 +7973,39 @@ class EngineService {
         '30-min SLL pause started.',
       );
     } else {
+      final manualTrade = !bot.appInitiated;
       try {
-        await pionex.updateTriggerProfitLoss(
-          buOrderId: id,
-          lossStopType: 'profit_amount',
-          lossStopValue: '',
-        );
+        if (manualTrade) {
+          await pionex.updateTriggerProfitLoss(
+            buOrderId: id,
+            lossStopType: 'profit_ratio',
+            lossStopValue: '-3',
+          );
+        } else {
+          await pionex.updateTriggerProfitLoss(
+            buOrderId: id,
+            lossStopType: 'profit_amount',
+            lossStopValue: '',
+          );
+        }
       } catch (e) {
         logger.log(
-          'SLL ${bot.pairKey} ($id): could not set SL blank before the top-up ($e) '
+          'SLL ${bot.pairKey} ($id): could not set SL before the top-up ($e) '
           '- no money moved, retrying next pass.',
           level: 'ERROR',
         );
         return;
       }
       stopLossLockState.markSlClearedForTopUp(id, DateTime.now());
+      if (manualTrade) {
+        stopLossLockState.markRecycleMonitorArmed(id, _sllRecycleSnapshot(bot));
+      }
       logger.log(
-        'SLL ${bot.pairKey} ($id): SL set blank before the top-up - the \$50 lock '
-        'restarts from scratch 30 min after the last top-up.',
+        manualTrade
+            ? 'SLL ${bot.pairKey} ($id): SL set to -300% P&L before the top-up - the \$50 lock '
+                'restarts from scratch 30 min after the last top-up.'
+            : 'SLL ${bot.pairKey} ($id): SL set blank before the top-up - the \$50 lock '
+                'restarts from scratch 30 min after the last top-up.',
       );
     }
     await pionex.reduceMargin(buOrderId: id, amount: amount);
@@ -7924,7 +8072,10 @@ class EngineService {
           .toString()
           .toLowerCase();
       if (status == 'running' || status == 'active') continue;
-      // Scenario 2: reopen only when closed by the 50% P&L ratio SL we set.
+      // Recycle (manual, SLL on): reopen when closed by SL hit.
+      // Any SL-hit scenario (+50%, -300%, SLL lock, etc.) recycles, except
+      // manual/user close. Manual-SL trades are excluded earlier by recycle
+      // disabled flag.
       final closeReason =
           (raw['closeReason'] ??
                   raw['cancelReason'] ??
@@ -7940,19 +8091,25 @@ class EngineService {
               .toString()
               .toLowerCase();
       final lossStop = (raw['lossStop'] ?? data['lossStop'] ?? '').toString();
+      final v = double.tryParse(lossStop.trim());
+      final isAppMinus300 = lossType == 'profit_ratio' && v != null && (v + 3.0).abs() < 0.0001;
+      final isAppPlus50 = lossType == 'profit_ratio' && v != null && (v - 0.5).abs() < 0.0001;
       final looksStopLoss =
           closeReason.contains('stop') ||
           closeReason.contains('loss') ||
           closeReason.contains('trigger') ||
-          (lossType == 'profit_ratio' &&
-              (lossStop == '0.5' || lossStop == '0.50'));
+          closeReason.contains('sl') ||
+          isAppMinus300 ||
+          isAppPlus50 ||
+          (lossType == 'profit_amount' && v != null && v > 0);
       final looksManual =
           closeReason.contains('manual') ||
           closeReason.contains('user') ||
-          closeReason.contains('cancel_by_user');
+          closeReason.contains('cancel_by_user') ||
+          closeReason.contains('close_by_user');
       if (!looksStopLoss || looksManual) {
         logger.log(
-          'SLL RECYCLE $id: armed bot closed but not by recycle 50% SL (reason="$closeReason") - no reopen.',
+          'SLL RECYCLE $id: armed bot closed but not by SL hit (reason="$closeReason", lossType="$lossType", lossStop="$lossStop") - no reopen.',
         );
         stopLossLockState.clearRecycleArmed(id);
         continue;

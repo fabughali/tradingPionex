@@ -32,6 +32,10 @@ class StopLossLockStateStore {
   final Map<String, DateTime> _recycleArmedAtByBotId = {};
   final Map<String, Map<String, dynamic>> _recycleSnapshotByBotId = {};
 
+  /// Manual SL signature we auto-disabled recycle for (so user re-enable sticks
+  /// until SL changes to a different manual value).
+  final Map<String, String> _manualSlSigByBotId = {};
+
   void load() {
     final raw =
         _storage.readJsonObject(_storage.stopLossLockStateFile) ?? const {};
@@ -41,6 +45,7 @@ class StopLossLockStateStore {
     _topUpAtByBotId.clear();
     _recycleArmedAtByBotId.clear();
     _recycleSnapshotByBotId.clear();
+    _manualSlSigByBotId.clear();
     raw.forEach((id, value) {
       if (value is! Map) return;
       if (value['started'] == true) _startedIds.add(id);
@@ -56,6 +61,8 @@ class StopLossLockStateStore {
       if (snap is Map) {
         _recycleSnapshotByBotId[id] = snap.map((k, v) => MapEntry('$k', v));
       }
+      final ms = value['manualSlSig'];
+      if (ms is String && ms.isNotEmpty) _manualSlSigByBotId[id] = ms;
     });
   }
 
@@ -67,6 +74,7 @@ class StopLossLockStateStore {
       ..._topUpAtByBotId.keys,
       ..._recycleArmedAtByBotId.keys,
       ..._recycleSnapshotByBotId.keys,
+      ..._manualSlSigByBotId.keys,
     };
     _storage.writeJson(_storage.stopLossLockStateFile, {
       for (final id in ids)
@@ -80,6 +88,8 @@ class StopLossLockStateStore {
             'recycleArmedAt': _recycleArmedAtByBotId[id]!.toIso8601String(),
           if (_recycleSnapshotByBotId[id] != null)
             'recycleSnapshot': _recycleSnapshotByBotId[id],
+          if (_manualSlSigByBotId[id] != null)
+            'manualSlSig': _manualSlSigByBotId[id],
         },
     });
   }
@@ -119,6 +129,33 @@ class StopLossLockStateStore {
       _recycleArmedAtByBotId.containsKey(buOrderId);
 
   Set<String> recycleArmedIds() => _recycleArmedAtByBotId.keys.toSet();
+
+  String? manualSlSig(String buOrderId) => _manualSlSigByBotId[buOrderId];
+
+  void setManualSlSig(String buOrderId, String? sig) {
+    if (sig == null || sig.isEmpty) {
+      if (_manualSlSigByBotId.remove(buOrderId) == null) return;
+      _persist();
+      return;
+    }
+    if (_manualSlSigByBotId[buOrderId] == sig) return;
+    _manualSlSigByBotId[buOrderId] = sig;
+    _persist();
+  }
+
+  /// Arm recycle for reopen monitoring without touching top-up/lock state.
+  /// Used for manual trades that have an app-managed SL (-300%/50% etc.) so any
+  /// SL-hit close can reopen them.
+  void markRecycleMonitorArmed(String buOrderId, Map<String, dynamic> snapshot) {
+    final had = _recycleArmedAtByBotId.containsKey(buOrderId);
+    _recycleArmedAtByBotId[buOrderId] ??= DateTime.now();
+    _recycleSnapshotByBotId[buOrderId] = snapshot;
+    // No-op if already armed with same snapshot? still persist to refresh snapshot.
+    _persist();
+    if (!had) {
+      // no extra side effects
+    }
+  }
 
   void updateRecycleSnapshot(String buOrderId, Map<String, dynamic> snapshot) {
     if (!_recycleArmedAtByBotId.containsKey(buOrderId)) return;
@@ -170,7 +207,8 @@ class StopLossLockStateStore {
         (_owedByBotId.remove(buOrderId) != null) |
         (_topUpAtByBotId.remove(buOrderId) != null) |
         (_recycleArmedAtByBotId.remove(buOrderId) != null) |
-        (_recycleSnapshotByBotId.remove(buOrderId) != null);
+        (_recycleSnapshotByBotId.remove(buOrderId) != null) |
+        (_manualSlSigByBotId.remove(buOrderId) != null);
     if (removed) _persist();
   }
 }
